@@ -2,13 +2,11 @@
 
 <div align="center">
 
-<!-- Gradient Header -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&weight=600&size=32&duration=3000&pause=1000&color=6366F1&center=true&vCenter=true&multiline=false&width=600&lines=%F0%9F%8E%AC+%D0%92%D0%86%D0%94%D0%95%D0%9E%D0%97%D0%92%D0%86%D0%A2+%D0%9F%D0%A0%D0%9E+%D0%9F%D0%A0%D0%9E%D0%84%D0%9A%D0%A2">
   <img alt="Typing SVG" src="https://readme-typing-svg.demolab.com/?font=Fira+Code&weight=600&size=32&duration=3000&pause=1000&color=6366F1&center=true&vCenter=true&multiline=false&width=600&lines=%F0%9F%8E%AC+%D0%92%D0%86%D0%94%D0%95%D0%9E%D0%97%D0%92%D0%86%D0%A2+%D0%9F%D0%A0%D0%9E+%D0%9F%D0%A0%D0%9E%D0%84%D0%9A%D0%A2">
 </picture>
 
-<!-- Video Thumbnail with Hover Effect -->
 <a href="https://youtube.com/watch?v=hBAqlYzG_B8">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://img.youtube.com/vi/hBAqlYzG_B8/maxresdefault.jpg">
@@ -21,14 +19,12 @@
 
 <br>
 
-<!-- Minimalist Play Button -->
 <a href="https://youtube.com/watch?v=hBAqlYzG_B8">
   <img src="https://img.shields.io/badge/▶_Дивитися_на_YouTube-D44E4E?style=for-the-badge&logo=youtube&logoColor=white&labelColor=282828" height="45"/>
 </a>
 
 <br><br>
 
-<!-- Feature Pills with Icons -->
 <table>
 <tr>
 <td align="center" width="140">
@@ -59,13 +55,14 @@
 </tr>
 </table>
 <br>
-<!-- Divider -->
 <img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif">
 <br>
 
 </div>
 
 ## Overview
+
+The code was written in 2024-2025. Bugs found later were fixed in December 2026.
 
 Educode is a web-based platform for learning programming through practical challenges. It features secure code execution in isolated Docker containers, flexible task verification systems, and hierarchical access control for educational organizations.
 
@@ -138,17 +135,17 @@ educode/
 │   ├── src/
 │   ├── package.json
 │   └── ...
-└── docker/           # Container configurations
-    ├── images/
-    └── build_images.sh
+└── docker-images/    # Container configurations
+    ├── Dockerfile*
+    ├── build_images.sh
+    └── entrypoint.sh
 ```
 
 ## Installation
 
 ### Prerequisites
-- Java 17+
-- Maven 3.6+
-- Node.js 16+
+- JDK 21
+- Node.js 22 (with npm)
 - MySQL 8.0+
 - Docker 20.10+
 
@@ -160,35 +157,18 @@ cd educode
 
 ### 2. Backend Setup
 
-**Configure Database and Security:**
-Edit `backend/src/main/resources/application.properties`:
-```properties
-# Database configuration
-spring.datasource.url=jdbc:mysql://localhost:3306/educode
-spring.datasource.username=your_username
-spring.datasource.password=your_password
+**Configure the database and JWT signing key.** Create the `educode` MySQL database and a dedicated account with access to it. Set the following environment variables without committing the values:
 
-# JWT Secret (IMPORTANT: Change this!)
-jwt.secret=your-secure-random-secret-key-here
-```
-
-**⚠️ Security Note:** Always replace the default `jwt.secret` with a strong random key in production!
-
-**Configure CORS:**
-In `backend/src/main/java/com/educode/educodeApi/config/WebConfig.java`, replace:
-```java
-.allowedOrigins("*")
-```
-with:
-```java
-.allowedOrigins("http://localhost:9000")  // your frontend URL
-```
+- `MYSQL_HOST` (defaults to `localhost`).
+- `DB_USERNAME` and `DB_PASSWORD` (required).
+- `JWT_SECRET` (required). Use at least 32 random bytes encoded as Base64. For local development, `openssl rand -base64 32` can generate a key. Keep the same key across restarts if existing sessions should remain valid.
+- `CORS_ALLOWED_ORIGINS` is an optional comma-separated list of frontend origins. It defaults to `http://localhost:9000,http://127.0.0.1:9000`.
 
 **Build and Run:**
 ```bash
 cd backend
-mvn clean install
-mvn spring-boot:run
+./mvnw test
+./mvnw spring-boot:run
 ```
 
 The API will be available at `http://localhost:8080`
@@ -198,13 +178,13 @@ The API will be available at `http://localhost:8080`
 **Configure API URL:**
 Edit `frontend/.env`:
 ```
-VUE_APP_API_URL=http://localhost:8080
+VUE_APP_API_URL=http://localhost:8080/api
 ```
 
 **Install Dependencies and Run:**
 ```bash
 cd frontend
-npm install
+npm ci
 npm run serve
 ```
 
@@ -212,13 +192,17 @@ The frontend will be available at `http://localhost:9000`
 
 ### 4. Docker Setup
 
-**Build Execution Images:**
-```bash
-cd docker
-./build_images.sh
-```
+**Build the runner images.** From the repository root, use `cd docker-images && bash build_images.sh` to build all 22 images, or build only Python with `docker build -f docker-images/DockerfilePython -t python-compiler:3.11 docker-images`.
 
-This will create 22 Docker images for different programming languages.
+The API expects an operator-provided seccomp profile at `/etc/seccomp/docker_minimal.json`. You can set `DOCKER_SECCOMP_PROFILE` to another host path. The public snapshot does not include this policy. Use a dedicated runner host.
+
+**Mount a bounded tmpfs for runner workspaces.** Code runs and checker builds write only to a dedicated tmpfs, `/run/educode-runner` by default; without it the API refuses to run code. The API and the Docker daemon must see the mount at the same absolute path. Replace `educode:educode` with the user that runs the API:
+```sh
+sudo install -d -m 0755 /run/educode-runner
+sudo mount -t tmpfs -o size=512m,nr_inodes=8192,mode=0755,nosuid,nodev,noexec tmpfs /run/educode-runner
+sudo chown educode:educode /run/educode-runner
+```
+`DOCKER_WORKSPACE` and `DOCKER_WORKSPACE_MAX_BYTES` change the path and the largest accepted mount size.
 
 ## Usage
 
