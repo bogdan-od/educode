@@ -86,7 +86,7 @@ const initializeMonaco = async () => {
         language: monacoLanguage.value,
         theme: themeMode.value === 'dark' ? 'vs-dark' : 'vs',
         automaticLayout: true,
-        readOnly: true, // Заборона редагування
+        readOnly: true,
         minimap: { enabled: props.minimap },
         scrollBeyondLastLine: false,
         wordWrap: 'on',
@@ -107,7 +107,7 @@ const initializeMonaco = async () => {
         overviewRulerLanes: 0,
         hideCursorInOverviewRuler: true,
         overviewRulerBorder: false,
-        renderLineHighlight: 'none', // Вимикаємо підсвічування рядка
+        renderLineHighlight: 'none',
         contextmenu: false,
         quickSuggestions: false,
         suggestOnTriggerCharacters: false,
@@ -118,8 +118,8 @@ const initializeMonaco = async () => {
         hover: { enabled: false },
         links: false,
         colorDecorators: false,
-        cursorStyle: 'line-thin', // Тонкий курсор
-        cursorBlinking: 'solid', // Курсор не блимає
+        cursorStyle: 'line-thin',
+        cursorBlinking: 'solid',
         selectionHighlight: false,
         occurrencesHighlight: false,
         renderWhitespace: 'none'

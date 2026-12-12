@@ -93,7 +93,6 @@ const fetchInitialData = async () => {
         users.value = usersRes.data.users.content;
         groupTitle.value = groupRes.data.title;
 
-        // Filter roles based on user's max rank
         const userMaxRank = store.getters.getMaxRoleRank;
         availableRoles.value = rolesRes.map(role => ({...role, disabled: role.rank > userMaxRank }));
 
@@ -144,7 +143,6 @@ const updateRoles = async (userId, roles) => {
     } catch (err) { handleApiError(err); }
 };
 
-// This is a simplified version. A proper modal for role editing would be better UX.
 const promptUpdateRoles = (user) => {
     const newRolesStr = prompt("Введіть нові ролі (через кому):", user.roles.join(', '));
     if (newRolesStr !== null) {

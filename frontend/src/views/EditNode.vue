@@ -27,8 +27,10 @@
          <EntitySelector 
             v-model="newParentId"
             entity-type="node"
+            use-tree-node-id
             label="Новий батьківський елемент (необов'язково)"
         />
+        <button v-if="newParentId != null" type="button" @click="newParentId = null">Без батьківського вузла</button>
         <br>
         <LinkBtn @click="moveNode" img="wave2.svg" anim="go" :disabled="submitting">
             <i class="fa-solid fa-truck-moving"></i> Перемістити
@@ -95,7 +97,6 @@ const loadNode = async () => {
         originalParentId.value = node.parentId;
         treeNodeId.value = node.treeNodeId;
 
-        // Check permissions
         canEdit.value = await hasPermission(treeNodeId.value, 'EDIT_NODES');
         canDelete.value = await hasPermission(treeNodeId.value, 'DELETE_NODES');
         canMove.value = await hasPermission(treeNodeId.value, 'MOVE_NODES');
@@ -139,8 +140,8 @@ const moveNode = async () => {
             params: { newParentId: newParentId.value || null }
         });
         store.dispatch('addSuccessMessage', 'Вузол успішно переміщено');
-        originalParentId.value = newParentId.value; // Обновляем "оригинал"
-        clearPermissionCache(treeNodeId.value); // Права могли измениться
+        originalParentId.value = newParentId.value;
+        clearPermissionCache(treeNodeId.value); // Права могли змінитися
     } catch (error) {
         handleApiError(error);
     } finally {

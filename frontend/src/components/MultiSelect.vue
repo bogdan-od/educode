@@ -2,7 +2,6 @@
   <div class="multi-select">
     <label v-if="label" class="form-label">{{ label }}</label>
     <div class="select-container" ref="container">
-      <!-- ДОБАВЛЕНО: .invalid класс -->
       <div class="selected-items" @click="toggleDropdown" :class="{ 'invalid': invalid }">
         <span v-if="selectedOptions.length === 0" class="placeholder">{{ placeholder }}</span>
         <span v-for="option in selectedOptions" :key="option[valueKey]" class="selected-item">
@@ -20,7 +19,6 @@
         </div>
       </div>
     </div>
-    <!-- ДОБАВЛЕНО: Сообщение об ошибке -->
     <div v-if="invalid && errorMessage" class="error-message">
       {{ errorMessage }}
     </div>
@@ -36,9 +34,8 @@ const props = defineProps({
   options: { type: Array, required: true },
   label: String,
   placeholder: { type: String, default: 'Виберіть...' },
-  labelKey: { type: String, default: 'label' }, // Исправлено на 'label'
-  valueKey: { type: String, default: 'value' }, // Исправлено на 'value'
-  // --- НОВЫЕ PROPS ---
+  labelKey: { type: String, default: 'label' },
+  valueKey: { type: String, default: 'value' },
   invalid: {
     type: Boolean,
     default: false,
@@ -47,7 +44,6 @@ const props = defineProps({
     type: String,
     default: '',
   }
-  // --- КОНЕЦ НОВЫХ PROPS ---
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -104,11 +100,9 @@ const removeItem = (option) => {
   cursor: pointer; background-color: var(--main-color);
   transition: border-color 0.2s ease;
 
-  // --- СТИЛИ ВАЛИДАЦИИ ---
   &.invalid {
     border-color: var(--error-color);
   }
-  // --- КОНЕЦ СТИЛЕЙ ---
 }
 .placeholder { 
     color: var(--secondary-color); 
@@ -156,12 +150,10 @@ const removeItem = (option) => {
   }
 }
 
-// --- СТИЛИ ВАЛИДАЦИИ ---
 .error-message {
   font-family: $form-font;
   color: var(--error-color);
   font-size: 0.9em;
   margin-top: 5px;
 }
-// --- КОНЕЦ СТИЛЕЙ ---
 </style>

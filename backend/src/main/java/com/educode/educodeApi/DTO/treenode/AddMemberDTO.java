@@ -6,10 +6,6 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Set;
 
-/**
- * DTO для добавления участника к узлу дерева
- * Заменяет AddUserToNodeDTO и AddUserToGroupDTO
- */
 public record AddMemberDTO(
         @NotNull(message = "ID користувача не може бути порожнім")
         Long userId,

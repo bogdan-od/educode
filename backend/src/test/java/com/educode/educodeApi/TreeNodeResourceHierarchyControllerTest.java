@@ -1,12 +1,17 @@
 package com.educode.educodeApi;
 
 import com.educode.educodeApi.enums.PermissionType;
+import com.educode.educodeApi.enums.RoleScope;
 import com.educode.educodeApi.models.Node;
 import com.educode.educodeApi.models.Puzzle;
+import com.educode.educodeApi.models.Role;
 import com.educode.educodeApi.models.TreeNode;
+import com.educode.educodeApi.models.TreeNodeMember;
 import com.educode.educodeApi.models.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
@@ -26,7 +31,6 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
 
     @BeforeEach
     public void setupResources() {
-        // ИСПРАВЛЕНИЕ: Используем setupUser для мокирования findById
         puzzleAuthor = setupUser("pAuthor");
         nodeAdmin = setupUser("nAdmin");
 
@@ -36,13 +40,10 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
         childNode = createNode("Child Node", parentNode.getTreeNode());
     }
 
-    // --- Тесты на POST /{treeNodeId}/puzzles/{puzzleId}/assign ---
-
     @Test
     public void testAssignPuzzle_Success() throws Exception {
-        // "Логиним" автора задачи И даем ему права в узле
         loginUser(puzzleAuthor);
-        setupMember(parentNode.getTreeNode(), puzzleAuthor, "NODE_OWNER"); // NODE_OWNER имеет ASSIGN_PUZZLE_TO_NODE
+        setupMember(parentNode.getTreeNode(), puzzleAuthor, "NODE_OWNER"); // NODE_OWNER має ASSIGN_PUZZLE_TO_NODE
 
         mvc.perform(post("/api/tree-node/{treeNodeId}/puzzles/{puzzleId}/assign",
                         parentNode.getTreeNode().getId(), testPuzzle.getId()))
@@ -54,14 +55,11 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
 
     @Test
     public void testAssignPuzzle_Success_ByAdmin() throws Exception {
-        // "Логиним" админа (с правом PUBLISH_PUZZLE)
-        // ИСПРАВЛЕНИЕ: nodeAdmin - это просто пользователь. Создадим админа.
         User admin = setupUser("admin", PermissionType.PUBLISH_PUZZLE);
         loginUser(admin);
-        // Даем админу права в узле
         setupMember(parentNode.getTreeNode(), admin, "NODE_OWNER");
 
-        // Админ назначает задачу (testPuzzle), созданную ДРУГИМ пользователем (puzzleAuthor)
+        // Адмін призначає задачу (testPuzzle), створену іншим користувачем (puzzleAuthor)
         mvc.perform(post("/api/tree-node/{treeNodeId}/puzzles/{puzzleId}/assign",
                         parentNode.getTreeNode().getId(), testPuzzle.getId()))
                 .andExpect(status().isOk());
@@ -69,9 +67,8 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
 
     @Test
     public void testAssignPuzzle_Fail_NoPermissionInNode() throws Exception {
-        // "Логиним" автора задачи
         loginUser(puzzleAuthor);
-        // НО не даем ему прав в узле
+        // Але не даємо йому прав у вузлі
 
         mvc.perform(post("/api/tree-node/{treeNodeId}/puzzles/{puzzleId}/assign",
                         parentNode.getTreeNode().getId(), testPuzzle.getId()))
@@ -81,12 +78,10 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
 
     @Test
     public void testAssignPuzzle_Fail_NotAuthorAndNotAdmin() throws Exception {
-        // "Логиним" другого пользователя
         loginUser(nodeAdmin);
-        // Даем ему права в узле
         setupMember(parentNode.getTreeNode(), nodeAdmin, "NODE_OWNER");
 
-        // Но он не автор задачи и не админ (PUBLISH_PUZZLE)
+        // Але він не автор задачі і не адмін (PUBLISH_PUZZLE)
         mvc.perform(post("/api/tree-node/{treeNodeId}/puzzles/{puzzleId}/assign",
                         parentNode.getTreeNode().getId(), testPuzzle.getId()))
                 .andExpect(status().isForbidden())
@@ -98,23 +93,19 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
         loginUser(puzzleAuthor);
         setupMember(parentNode.getTreeNode(), puzzleAuthor, "NODE_OWNER");
 
-        // Назначаем задачу
         parentNode.getTreeNode().addPuzzle(testPuzzle);
         treeNodeRepository.save(parentNode.getTreeNode());
 
-        // Пытаемся назначить ее снова
         mvc.perform(post("/api/tree-node/{treeNodeId}/puzzles/{puzzleId}/assign",
                         parentNode.getTreeNode().getId(), testPuzzle.getId()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("вже додана")));
     }
 
-    // --- Тесты на GET /{treeNodeId}/puzzles ---
-
     @Test
     public void testGetPuzzles_Success_Direct() throws Exception {
         loginUser(nodeAdmin);
-        setupMember(parentNode.getTreeNode(), nodeAdmin, "MEMBER"); // Достаточно быть участником
+        setupMember(parentNode.getTreeNode(), nodeAdmin, "MEMBER"); // Достатньо бути учасником
 
         parentNode.getTreeNode().addPuzzle(testPuzzle);
         treeNodeRepository.save(parentNode.getTreeNode());
@@ -129,14 +120,11 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
     @Test
     public void testGetPuzzles_Success_Inherited() throws Exception {
         loginUser(nodeAdmin);
-        // Делаем участником дочернего узла
         setupMember(childNode.getTreeNode(), nodeAdmin, "MEMBER");
 
-        // Добавляем задачу в РОДИТЕЛЬСКИЙ узел
         parentNode.getTreeNode().addPuzzle(testPuzzle);
         treeNodeRepository.save(parentNode.getTreeNode());
 
-        // Запрашиваем задачи ДОЧЕРНЕГО узла с наследованием
         mvc.perform(get("/api/tree-node/{treeNodeId}/puzzles", childNode.getTreeNode().getId())
                         .param("includeInherited", "true"))
                 .andExpect(status().isOk())
@@ -152,22 +140,46 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
         parentNode.getTreeNode().addPuzzle(testPuzzle);
         treeNodeRepository.save(parentNode.getTreeNode());
 
-        // Запрашиваем задачи ДОЧЕРНЕГО узла БЕЗ наследования
         mvc.perform(get("/api/tree-node/{treeNodeId}/puzzles", childNode.getTreeNode().getId())
                         .param("includeInherited", "false"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements", is(0)));
     }
 
-    // --- Тесты на PUT /{treeNodeId}/move ---
+    @Test
+    public void testMoveNode_Success_ToRoot() throws Exception {
+        loginUser(nodeAdmin);
+        Long childId = childNode.getTreeNode().getId();
+        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER");
+
+        mvc.perform(put("/api/tree-node/{id}/move", childId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.newParentId").hasJsonPath())
+                .andExpect(jsonPath("$.newParentId").value(org.hamcrest.Matchers.nullValue()));
+
+        entityManager.flush();
+        entityManager.clear();
+        org.junit.jupiter.api.Assertions.assertNull(treeNodeRepository.findById(childId).orElseThrow().getParentId());
+    }
+
+    @Test
+    public void testMoveNode_Fail_UnknownParent() throws Exception {
+        loginUser(nodeAdmin);
+        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER");
+        Long childId = childNode.getTreeNode().getId();
+
+        mvc.perform(put("/api/tree-node/{id}/move", childId).param("newParentId", Long.toString(Long.MAX_VALUE)))
+                .andExpect(status().isNotFound());
+
+        assertEquals(parentNode.getTreeNode().getId(), treeNodeRepository.findById(childId).orElseThrow().getParentId());
+    }
 
     @Test
     public void testMoveNode_Success() throws Exception {
         loginUser(nodeAdmin);
-        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER"); // Права на перемещение
+        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER");
 
         Node newParent = createNode("New Parent", null);
-        // Права на добавление в новый узел
         setupMember(newParent.getTreeNode(), nodeAdmin, "NODE_OWNER");
 
         mvc.perform(put("/api/tree-node/{treeNodeId}/move", childNode.getTreeNode().getId())
@@ -180,12 +192,36 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
     }
 
     @Test
+    public void testMoveGroup_Success_GroupPermission() throws Exception {
+        loginUser(nodeAdmin);
+        var group = createGroup("Group to move", parentNode.getTreeNode());
+        Node destination = createNode("Destination", null);
+        var groupMover = roleRepository.save(new Role("TEST_GROUP_MOVER", "Group mover",
+                Set.of(PermissionType.CREATE_GROUPS, PermissionType.MOVE_GROUPS), 1L, RoleScope.NODE));
+        memberRepository.save(new TreeNodeMember(nodeAdmin, parentNode.getTreeNode(), Set.of(groupMover)));
+        memberRepository.save(new TreeNodeMember(nodeAdmin, destination.getTreeNode(), Set.of(groupMover)));
+
+        mvc.perform(put("/api/tree-node/{treeNodeId}/move", group.getTreeNode().getId())
+                        .param("newParentId", destination.getTreeNode().getId().toString()))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/tree-node/{treeNodeId}/move", childNode.getTreeNode().getId())
+                        .param("newParentId", destination.getTreeNode().getId().toString()))
+                .andExpect(status().isForbidden());
+
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(destination.getTreeNode().getId(),
+                treeNodeRepository.findById(group.getTreeNode().getId()).orElseThrow().getParentId());
+        assertEquals(parentNode.getTreeNode().getId(),
+                treeNodeRepository.findById(childNode.getTreeNode().getId()).orElseThrow().getParentId());
+    }
+
+    @Test
     public void testMoveNode_Fail_Cycle() throws Exception {
         loginUser(nodeAdmin);
-        setupMember(parentNode.getTreeNode(), nodeAdmin, "NODE_OWNER"); // Права на перемещение
-        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER"); // Права на добавление
+        setupMember(parentNode.getTreeNode(), nodeAdmin, "NODE_OWNER");
+        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER");
 
-        // Пытаемся переместить parentNode (родителя) внутрь childNode (потомка)
         mvc.perform(put("/api/tree-node/{treeNodeId}/move", parentNode.getTreeNode().getId())
                         .param("newParentId", childNode.getTreeNode().getId().toString()))
                 .andExpect(status().isBadRequest())
@@ -195,7 +231,7 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
     @Test
     public void testMoveNode_Fail_NoPermissionToMove() throws Exception {
         loginUser(nodeAdmin);
-        // Даем права "STUDENT" (недостаточно)
+        // Даємо права "STUDENT" (недостатньо)
         setupMember(childNode.getTreeNode(), nodeAdmin, "STUDENT");
 
         Node newParent = createNode("New Parent", null);
@@ -210,10 +246,10 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
     @Test
     public void testMoveNode_Fail_NoPermissionInTarget() throws Exception {
         loginUser(nodeAdmin);
-        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER"); // Права на перемещение есть
+        setupMember(childNode.getTreeNode(), nodeAdmin, "NODE_OWNER");
 
         Node newParent = createNode("New Parent", null);
-        // НЕТ прав на добавление в newParent (не делаем setupMember)
+        // Прав на додавання в newParent немає (setupMember не викликаємо)
 
         mvc.perform(put("/api/tree-node/{treeNodeId}/move", childNode.getTreeNode().getId())
                         .param("newParentId", newParent.getTreeNode().getId().toString()))
@@ -221,23 +257,14 @@ public class TreeNodeResourceHierarchyControllerTest extends AbstractIntegration
                 .andExpect(jsonPath("$.error", containsString("не дозволено додавати вузли")));
     }
 
-    /*
-     * Тестирует, что администратор (с правом PUBLISH_PUZZLE)
-     * может добавить ЧУЖУЮ задачу в узел, если у него есть права
-     * ASSIGN_PUZZLE_TO_NODE в этом узле.
-     */
     @Test
     public void testAssignPuzzle_Success_ByAdminNonAuthor() throws Exception {
-        // 1. Создаем админа
         User admin = setupUser("admin", PermissionType.PUBLISH_PUZZLE);
-        // 2. Логинимся как админ
         loginUser(admin);
-        // 3. Даем админу права в узле
-        setupMember(parentNode.getTreeNode(), admin, "NODE_OWNER"); // NODE_OWNER имеет ASSIGN_PUZZLE_TO_NODE
+        setupMember(parentNode.getTreeNode(), admin, "NODE_OWNER"); // NODE_OWNER має ASSIGN_PUZZLE_TO_NODE
 
-        // (testPuzzle был создан 'puzzleAuthor' в @BeforeEach)
+        // (testPuzzle створено 'puzzleAuthor' у @BeforeEach)
 
-        // 4. Админ назначает ЧУЖУЮ задачу
         mvc.perform(post("/api/tree-node/{treeNodeId}/puzzles/{puzzleId}/assign",
                         parentNode.getTreeNode().getId(), testPuzzle.getId()))
                 .andExpect(status().isOk())

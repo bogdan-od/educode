@@ -14,9 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для поиска и фильтрации узлов
- */
 @Service
 public class TreeNodeSearchService {
     private final TreeNodeRepository treeNodeRepository;
@@ -37,9 +34,6 @@ public class TreeNodeSearchService {
         this.treeNodeService = treeNodeService;
     }
 
-    /**
-     * Поиск Node по названию
-     */
     @Transactional(readOnly = true)
     public List<Node> searchNodesByTitle(String query) {
         return nodeRepository.findAll().stream()
@@ -48,9 +42,6 @@ public class TreeNodeSearchService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Поиск Group по названию
-     */
     @Transactional(readOnly = true)
     public List<Group> searchGroupsByTitle(String query) {
         return groupRepository.findAll().stream()
@@ -59,9 +50,6 @@ public class TreeNodeSearchService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Находит все узлы, где пользователь является участником
-     */
     @Transactional(readOnly = true)
     public List<TreeNode> findUserNodes(User user) {
         List<TreeNode> allNodes = treeNodeRepository.findAll();
@@ -70,9 +58,6 @@ public class TreeNodeSearchService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Находит все узлы определенной глубины
-     */
     @Transactional(readOnly = true)
     public List<TreeNode> findNodesByDepth(int depth) {
         return treeNodeRepository.findAll().stream()
@@ -80,9 +65,6 @@ public class TreeNodeSearchService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Находит все узлы в пределах определенной глубины от корня
-     */
     @Transactional(readOnly = true)
     public List<TreeNode> findNodesWithinDepth(TreeNode root, int maxDepth) {
         List<TreeNode> result = new ArrayList<>();

@@ -49,7 +49,6 @@ ID рішення: %d""").formatted(user.getLogin(), result.getScore(), puzzle.g
         String message = "Несподівана помилка на сервері";
         Map<String, Object> body = new HashMap<>();
 
-        // decide status and default user message
         if (ex instanceof UnsupportedLanguageException) {
             httpStatus = HttpStatus.UNPROCESSABLE_ENTITY;
             message = "Мова програмування не підтримується на сервері";

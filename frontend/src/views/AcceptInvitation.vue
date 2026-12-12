@@ -48,11 +48,9 @@ const fetchInviteDetails = async () => {
     loading.value = true;
     error.value = '';
     try {
-        // Fetch invitation metadata including roles and tree node reference
         const response = await apiClient.get(`/invitations/view/${code}`);
         const data = response.data;
         
-        // Determine if the invitation refers to a Node or Group and fetch corresponding entity details
         let title = `Вузол #${data.treeNodeId}`;
         let entityType = 'node';
         let entityId = null;
@@ -95,7 +93,6 @@ const accept = async () => {
         const response = await apiClient.post(`/invitations/accept/${code}`);
         store.dispatch('addSuccessMessage', response.data.message);
         
-        // Redirect to the appropriate entity (node or group) after successful acceptance
         if (details.value.entityType && details.value.entityId) {
              router.push(`/${details.value.entityType}/${details.value.entityId}`);
         } else {

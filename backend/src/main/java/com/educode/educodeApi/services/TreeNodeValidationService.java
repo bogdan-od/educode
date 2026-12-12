@@ -8,9 +8,6 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Сервис для валидации операций с TreeNode
- */
 @Service
 public class TreeNodeValidationService {
     private final TreeNodeHierarchyService hierarchyService;
@@ -22,9 +19,6 @@ public class TreeNodeValidationService {
         this.treeNodeService = treeNodeService;
     }
 
-    /**
-     * Валидирует перемещение узла
-     */
     public ValidationResult validateMove(TreeNode nodeToMove, TreeNode newParent) {
         List<String> errors = new ArrayList<>();
 
@@ -33,17 +27,14 @@ public class TreeNodeValidationService {
         }
 
         if (newParent != null) {
-            // Проверка что новый родитель может иметь детей
             if (!newParent.getCanHaveChildren()) {
                 errors.add("Цільовий вузол не може мати дочірніх елементів");
             }
 
-            // Проверка на циклы
             if (nodeToMove != null && hierarchyService.isDescendantOf(nodeToMove, newParent)) {
                 errors.add("Неможливо перемістити вузол у свого нащадка");
             }
 
-            // Проверка что не перемещаем в самого себя
             if (nodeToMove != null && nodeToMove.getId().equals(newParent.getId())) {
                 errors.add("Неможливо перемістити вузол у самого себе");
             }
@@ -52,9 +43,6 @@ public class TreeNodeValidationService {
         return new ValidationResult(errors.isEmpty(), errors);
     }
 
-    /**
-     * Валидирует удаление узла
-     */
     public ValidationResult validateDelete(TreeNode treeNode) {
         List<String> errors = new ArrayList<>();
 
@@ -63,7 +51,6 @@ public class TreeNodeValidationService {
             return new ValidationResult(false, errors);
         }
 
-        // Проверяем наличие дочерних элементов
         if (treeNodeService.hasChildren(treeNode)) {
             errors.add("Неможливо видалити вузол з дочірніми елементами. Спочатку видаліть або перемістіть дочірні елементи");
         }
@@ -71,9 +58,6 @@ public class TreeNodeValidationService {
         return new ValidationResult(errors.isEmpty(), errors);
     }
 
-    /**
-     * Валидирует добавление участника
-     */
     public ValidationResult validateAddMember(TreeNode treeNode, User user) {
         List<String> errors = new ArrayList<>();
 
@@ -88,9 +72,6 @@ public class TreeNodeValidationService {
         return new ValidationResult(errors.isEmpty(), errors);
     }
 
-    /**
-     * Класс результата валидации
-     */
     public static class ValidationResult {
         private final boolean valid;
         private final List<String> errors;

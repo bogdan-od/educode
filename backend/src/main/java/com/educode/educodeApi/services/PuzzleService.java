@@ -29,42 +29,27 @@ public class PuzzleService implements BaseEntityService<Puzzle, Long> {
         return lazyInitializerService;
     }
 
-    /**
-     * Получает все видимые задачи
-     */
     @Transactional(readOnly = true)
     public Page<Puzzle> findAllVisible(Pageable pageable) {
         return puzzleRepository.findAllByVisibleTrue(pageable);
     }
 
-    /**
-     * Получает задачи доступные в TreeNode (видимые + принадлежащие узлу)
-     */
     @Transactional(readOnly = true)
     public Page<Puzzle> findAccessibleInTreeNode(TreeNode treeNode, Pageable pageable) {
         if (treeNode == null) return Page.empty();
         return puzzleRepository.findByTreeNodeOrVisibleTrue(treeNode, pageable);
     }
 
-    /**
-     * Глобальный поиск задач
-     */
     @Transactional(readOnly = true)
     public Page<Puzzle> searchGlobal(String query, Long userId, Pageable pageable) {
         return puzzleRepository.searchGlobal(query.toLowerCase(), userId, pageable);
     }
 
-    /**
-     * Поиск задач в TreeNode
-     */
     @Transactional(readOnly = true)
     public Page<Puzzle> searchInTreeNode(String query, Long treeNodeId, Long userId, Pageable pageable) {
         return puzzleRepository.searchInTreeNode(query.toLowerCase(), treeNodeId, userId, pageable);
     }
 
-    /**
-     * Назначает задачу узлу дерева
-     */
     @Transactional
     public void assignPuzzleToTreeNode(Puzzle puzzle, TreeNode treeNode) {
         if (puzzle != null && treeNode != null) {
@@ -72,9 +57,6 @@ public class PuzzleService implements BaseEntityService<Puzzle, Long> {
         }
     }
 
-    /**
-     * Удаляет задачу из узла дерева
-     */
     @Transactional
     public void removePuzzleFromTreeNode(Puzzle puzzle, TreeNode treeNode) {
         if (puzzle != null && treeNode != null) {
@@ -82,25 +64,16 @@ public class PuzzleService implements BaseEntityService<Puzzle, Long> {
         }
     }
 
-    /**
-     * Создает новую задачу
-     */
     @Transactional
     public Puzzle create(Puzzle puzzle) {
         return puzzleRepository.save(puzzle);
     }
 
-    /**
-     * Обновляет задачу
-     */
     @Transactional
     public Puzzle update(Puzzle puzzle) {
         return puzzleRepository.save(puzzle);
     }
 
-    /**
-     * Удаляет задачу
-     */
     @Transactional
     public void delete(Puzzle puzzle) {
         if (puzzle != null) {

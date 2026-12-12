@@ -1,4 +1,3 @@
-// Імпортуємо необхідні модулі та бібліотеки
 import { createApp } from "vue";
 import App from './App.vue';
 import router from "./router";
@@ -17,9 +16,6 @@ window.addEventListener('unhandledrejection', e => {
   console.log('  reason:', e.reason);
 });
 
-// Створюємо екземпляр додатку Vue
-// Використовуємо необхідні плагіни (router, store, axios)
-// Монтуємо додаток до елементу з id "app"
 createApp(App)
     .use(router)
     .use(store)

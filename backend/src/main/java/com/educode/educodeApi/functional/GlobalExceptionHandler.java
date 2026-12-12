@@ -21,32 +21,19 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-/**
- * Глобальний обробник винятків для всього додатку.
- * Відповідає за централізовану обробку помилок та формування відповідей при виникненні винятків.
- */
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    /**
-     * Обробляє виняток невідповідності типів аргументів методу.
-     *
-     * @param ex Виняток, що містить інформацію про невідповідність типів
-     * @return ResponseEntity з повідомленням про помилку та статусом BAD_REQUEST
-     */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ResponseEntity<Map<String, String>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        // Створюємо Map для зберігання відповіді
         Map<String, String> response = new HashMap<>();
 
-        // Формуємо текст помилки з назвою параметра та його значенням
         String errorText = "Невірний параметр " + ex.getName() + "=" + ex.getValue();
         response.put("error", errorText);
 
-        // Повертаємо відповідь з статусом 400 Bad Request
         return ResponseEntity.badRequest().body(response);
     }
 
@@ -67,18 +54,15 @@ public class GlobalExceptionHandler {
             if (ld.marker() != null) builder.addMarker(ld.marker());
 
             if (ld.messageTemplate() != null && !ld.messageTemplate().isEmpty()) {
-            // prefer supplier-capable setMessage
                 builder.setMessage(() -> ld.messageTemplate());
             }
 
-            // add placeholder args lazily - LoggingEventBuilder.addArgument(Supplier...)
             List<Supplier<?>> args = ld.args();
             if (args != null && !args.isEmpty()) {
                 for (Supplier<?> arg : args)
                     builder.addArgument(arg);
             }
 
-            // add structured key-values lazily
             if (ld.keyValues() != null && !ld.keyValues().isEmpty()) {
                 ld.keyValues().forEach((k, sup) -> builder.addKeyValue(k, sup));
             }

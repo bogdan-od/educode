@@ -29,7 +29,6 @@ public class Group implements TreeNodeEntity {
         this.title = title;
         this.description = description;
         this.treeNode = treeNode;
-        // Группы не могут иметь детей
         if (treeNode != null) {
             treeNode.setCanHaveChildren(false);
         }

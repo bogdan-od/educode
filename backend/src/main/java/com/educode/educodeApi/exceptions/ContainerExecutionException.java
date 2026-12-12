@@ -2,9 +2,6 @@ package com.educode.educodeApi.exceptions;
 
 import java.util.Map;
 
-/**
- * Клас винятків для обробки помилок виконання контейнера
- */
 public class ContainerExecutionException extends ContainerException {
     public ContainerExecutionException(String output, int exitCode) {
         super("EXECUTION_ERROR",

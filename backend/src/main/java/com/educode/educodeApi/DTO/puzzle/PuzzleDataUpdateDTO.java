@@ -7,12 +7,10 @@ public class PuzzleDataUpdateDTO {
     @NotNull
     Long id;
 
-    // Вхідні дані для тестування
     @NotNull
     @Size(max = 200, message = "Вхідні дані повинні містити максимум 200 символів")
     private String input;
 
-    // Очікувані вихідні дані для перевірки правильності рішення
     @Size(max = 200, message = "Вихідні дані повинні містити максимум 200 символів")
     private String output;
 

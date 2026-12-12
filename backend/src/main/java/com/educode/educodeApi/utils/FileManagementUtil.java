@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Set;
 
 @Service
@@ -16,13 +17,14 @@ public class FileManagementUtil {
     private static final Logger log = LoggerFactory.getLogger(FileManagementUtil.class);
 
     public void createFIFO(Path path, String name) throws IOException, InterruptedException {
-        String[] command = { "bash", "-c", String.format("(cd %s && mkfifo %s)", path.toAbsolutePath(), name) };
-
-        Files.deleteIfExists(path.resolve(name));
-
-        ProcessBuilder processBuilder = new ProcessBuilder(command);
-        Process process = processBuilder.start();
-        process.waitFor();
+        Path fifo = path.resolve(name).toAbsolutePath();
+        Files.deleteIfExists(fifo);
+        Process process = new ProcessBuilder("mkfifo", "--", fifo.toString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+        if (process.waitFor() != 0) {
+            throw new IOException("Could not create FIFO: " + fifo);
+        }
     }
 
     public void deleteDirectoryFiles(Path dirPath, boolean saveRoot) throws IOException {
@@ -60,8 +62,52 @@ public class FileManagementUtil {
         }
     }
 
-    public Path createTempDirectory(String prefix) throws IOException {
-        return Files.createTempDirectory(prefix);
+    public Path createBoundedTmpfsDirectory(Path mountPoint, long maxCapacityBytes, String prefix) throws IOException {
+        Path directory = mountPoint.toRealPath();
+        FileStore store = Files.getFileStore(directory);
+        long capacity = store.getTotalSpace();
+        if (!Files.isDirectory(directory) || directory.getParent() == null || !store.type().equals("tmpfs")
+                || store.equals(Files.getFileStore(directory.getParent())) || capacity <= 0 || capacity > maxCapacityBytes) {
+            throw new IOException("Expected a dedicated tmpfs mount of at most " + maxCapacityBytes + " bytes at " + mountPoint);
+        }
+        return Files.createTempDirectory(directory, prefix);
+    }
+
+    public void copyRegularFiles(Path source, Path destination, long maxBytes) throws IOException {
+        if (maxBytes < 0) {
+            throw new IOException("No space left in checker artifact quota");
+        }
+        Files.walkFileTree(source, new SimpleFileVisitor<>() {
+            private long remaining = maxBytes;
+
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                Path copy = destination.resolve(source.relativize(dir));
+                if (!dir.equals(source)) {
+                    Files.createDirectory(copy);
+                }
+                Files.setPosixFilePermissions(copy, PosixFilePermissions.fromString("rwxr-xr-x"));
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) throws IOException {
+                if (!attrs.isRegularFile()) {
+                    throw new IOException("Unexpected non-regular checker artifact: " + source.relativize(path));
+                }
+                if (attrs.size() > remaining) {
+                    throw new IOException("Checker artifacts exceed " + maxBytes + " bytes");
+                }
+                remaining -= attrs.size();
+                Path copy = destination.resolve(source.relativize(path));
+                Files.copy(path, copy, LinkOption.NOFOLLOW_LINKS);
+                boolean executable = Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS)
+                        .contains(PosixFilePermission.OWNER_EXECUTE);
+                Files.setPosixFilePermissions(copy, PosixFilePermissions.fromString(
+                        executable ? "rwxr-xr-x" : "rw-r--r--"));
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 
     public Path createFile(Path path) throws IOException {

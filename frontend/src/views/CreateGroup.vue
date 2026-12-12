@@ -1,7 +1,6 @@
 <template>
     <h1>Створення групи</h1>
     <form @submit.prevent="createGroup" class="main-form">
-        <!-- Group name input field -->
         <div class="form-group">
             <div><i class="fa-solid fa-signature"></i></div>
             <input type="text" v-model="values.title" id="title" placeholder="Назва групи" required>
@@ -9,7 +8,6 @@
             <p class="hint error">{{ errors.title }}</p>
         </div>
 
-        <!-- Group description textarea -->
         <div class="form-group">
             <div><i class="fa-solid fa-align-left"></i></div>
             <textarea v-model="values.description" id="description" placeholder="Опис" required></textarea>
@@ -26,7 +24,6 @@
         <p class="hint error">{{ errors.parentId }}</p>
 
         <br>
-        <!-- Form submission button -->
         <LinkBtn role="btn" type="submit" img="waves1.svg" bold="true" anim="go" :disabled="!isFormValid || loading">
             <i class="fa-regular fa-square-plus"></i> {{ loading ? 'Створення...' : 'Створити' }}
         </LinkBtn>
@@ -50,16 +47,13 @@ const store = useStore();
 const router = useRouter();
 const route = useRoute();
 
-// Form data for group creation
 const values = reactive({ title: '', description: '', parentId: null });
 
-// Validation errors corresponding to form fields
 const errors = reactive({ title: '', description: '', parentId: '' });
 
 const isFormValid = ref(false);
 const loading = ref(false);
 
-// Submits group creation form to backend and redirects to new group page
 const createGroup = async () => {
     validateForm();
     if (!isFormValid.value || loading.value) return;
@@ -67,7 +61,6 @@ const createGroup = async () => {
     try {
         const response = await apiClient.post('/group/create', { ...values });
         store.dispatch('addSuccessMessage', 'Групу успішно створено');
-        // Refresh parent node permissions cache if group has parent
         if(values.parentId) {
              const parentNode = await apiClient.get(`/node/${values.parentId}`);
              clearPermissionCache(parentNode.data.treeNodeId);
@@ -80,7 +73,6 @@ const createGroup = async () => {
     }
 };
 
-// Validates form fields and updates isFormValid flag accordingly
 const validateForm = () => {
     let valid = true;
     if (!values.title || values.title.length < 5 || values.title.length > 100) {
@@ -94,10 +86,8 @@ const validateForm = () => {
     isFormValid.value = valid;
 };
 
-// Re-validate on every reactive value change
 watch(values, validateForm, { deep: true });
 
-// Check user permissions and pre-populate parentId from URL query if provided
 onMounted(async () => {
     const parentIdFromQuery = route.query.parentId;
     if (parentIdFromQuery) {
@@ -106,11 +96,9 @@ onMounted(async () => {
     
     let canCreate = false;
     if (values.parentId) {
-        // Check permissions in parent node context
         const parentNode = await apiClient.get(`/node/${values.parentId}`);
         canCreate = await hasPermission(parentNode.data.treeNodeId, 'CREATE_GROUPS');
     } else {
-        // Check global permissions for root-level group creation
         canCreate = hasGlobalPermission('CREATE_GROUPS');
     }
 

@@ -105,7 +105,6 @@ const loadHomework = async () => {
         initialPuzzleId.value = hw.puzzleId;
         initialPuzzleText.value = hw.puzzleTitle;
         
-        // Check permissions
         const groupRes = await apiClient.get(`/group/${hw.groupId}`);
         const treeNodeId = groupRes.data.treeNodeId;
         canEdit.value = await hasPermission(treeNodeId, 'EDIT_HOMEWORKS');

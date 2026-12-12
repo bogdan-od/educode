@@ -3,13 +3,10 @@ package com.educode.educodeApi.DTO.puzzle;
 public class PuzzleDataDTO {
     Long id;
 
-    // Вхідні дані для тестування
     private String input;
 
-    // Очікувані вихідні дані для перевірки правильності рішення
     private String output;
 
-    // Кількість балів за правильне рішення тесту
     private Float score;
 
     public PuzzleDataDTO() {

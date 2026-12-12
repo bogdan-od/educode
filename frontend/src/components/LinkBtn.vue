@@ -1,24 +1,15 @@
-<!-- Компонент для створення кнопок та посилань з різними анімаціями та стилями -->
 <template>
-    <!-- RouterLink для навігації між сторінками -->
     <RouterLink @click="handleClick" v-if="role == 'link'" :to="to" class="btn" :class="{'bold': bold == 'true', [anim]: true, 'loading': isLoading}" :style="'--img: url(\'' + image + '\'); --op: ' + (1 - op) + ';'">
-        <!-- Індикатор завантаження -->
         <img v-if="isLoading" src="@/assets/img/preloader_small.svg" alt="" class="preloader" :class="{'dark-theme': this.$store.getters.getThemeMode == 'dark'}">
-        <!-- Стрілка для анімації "go" -->
         <i v-if="anim == 'go'" class="go-arrow fa-solid fa-right-long"></i>
-        <!-- Контейнер для вмісту -->
         <div class="content">
             <slot></slot>
         </div>
     </RouterLink>
 
-    <!-- Звичайна кнопка -->
     <button @click="handleClick" v-if="role == 'btn' || role == 'button'" :type="type" class="btn" :class="{'bold': bold == 'true', [anim]: true, 'loading': isLoading}" :style="'--img: url(\'' + image + '\'); --op: ' + (1 - op) + ';'" :disabled="disabled">
-        <!-- Індикатор завантаження -->
         <img v-if="isLoading" src="@/assets/img/preloader_small.svg" alt="" class="preloader" :class="{'dark-theme': this.$store.getters.getThemeMode == 'dark'}">
-        <!-- Стрілка для анімації "go" -->
         <i v-if="anim == 'go'" class="go-arrow fa-solid fa-right-long"></i>
-        <!-- Контейнер для вмісту -->
         <div class="content">
             <slot></slot>
         </div>
@@ -26,7 +17,6 @@
 </template>
 
 <style lang="scss" scoped>
-    /* Основні стилі для кнопки */
     .btn {
         font-family: inherit;
         overflow: hidden;
@@ -46,7 +36,6 @@
         cursor: pointer;
         font-size: 1em;
 
-        /* Стилі для контейнера вмісту */
         .content {
             padding: 10px 20px;
             height: 100%;
@@ -54,7 +43,6 @@
             transition: all 0.3s ease;
         }
 
-        /* Стилі для анімації "go" */
         &.go {
             .go-arrow {
                 position: absolute;
@@ -71,7 +59,6 @@
                 transition: padding 0.3s ease 0.35s, transform 0.5s cubic-bezier(.42,0,.45,1.09) 0.1s, margin-left 0s linear 0.35s;
             }
 
-            /* Ефекти при наведенні для анімації "go" */
             &:hover {
                 .go-arrow {
                     transform: translate(-100%, -50%);
@@ -88,7 +75,6 @@
             }
         }
 
-        /* Стилі для індикатора завантаження */
         .preloader {
             object-fit: contain;
             height: 30px;
@@ -102,7 +88,6 @@
             }
         }
 
-        /* Стилі для стану завантаження */
         &.loading {
             *:not(.preloader) {
                 opacity: 0;
@@ -112,17 +97,14 @@
             position: relative;
         }
 
-        /* Стилі для анімації масштабування */
         &.scale:hover {
             transform: scale(1.1);
         }
 
-        /* Стилі для жирного тексту */
         &.bold {
             font-weight: bold;
         }
 
-        /* Стилі для анімації масштабування фону */
         &.bg-scale {
             transition: all 0.35s cubic-bezier(.65,.05,.36,1);
             background-size: 100%;
@@ -142,7 +124,6 @@
             }
         }
 
-        /* Стилі для вимкненого стану */
         &:disabled {
             opacity: 0.8;
             cursor: not-allowed;
@@ -157,22 +138,19 @@
 <script scoped>
 export default {
     name: "LinkBtn",
-    // Властивості компонента
     props: {
-        to: {type: String, required: false, default: "#"}, // URL для переходу
-        img: {type: String, required: false, default: "wave1.svg"}, // Фонове зображення
-        role: {type: String, required: false, default: "link"}, // Тип елементу (посилання чи кнопка)
-        bold: {type: String, required: false, default: "false"}, // Жирний текст
-        type: {type: String, required: false, default: "button"}, // Тип кнопки
-        disabled: {type: Boolean, required: false, default: false}, // Вимкнений стан
-        op: {type: String, required: false, default: "0.65"}, // Прозорість фону
-        anim: {type: String, required: false, default: "scale"}, // Тип анімації
-        isLoadingParam: {type: Boolean, required: false, default: false}, // Параметр завантаження
-        click: {type: String, required: false, default: ""}, // що визивається при кліку
+        to: {type: String, required: false, default: "#"},
+        img: {type: String, required: false, default: "wave1.svg"},
+        role: {type: String, required: false, default: "link"},
+        bold: {type: String, required: false, default: "false"},
+        type: {type: String, required: false, default: "button"},
+        disabled: {type: Boolean, required: false, default: false},
+        op: {type: String, required: false, default: "0.65"},
+        anim: {type: String, required: false, default: "scale"},
+        isLoadingParam: {type: Boolean, required: false, default: false},
+        click: {type: String, required: false, default: ""},
     },
-    // Методи компонента
     methods: {
-        // Обробник кліку
         handleClick() {
             if (!this.disabled) {
                 if (this.click == 'load')
@@ -182,17 +160,14 @@ export default {
             }
         },
     },
-    // Дані компонента
     data() {
         return {
-            image: "", // Шлях до зображення
-            isLoading: this.isLoadingParam, // Стан завантаження
+            image: "",
+            isLoading: this.isLoadingParam,
         }
     },
-    // Хук життєвого циклу
     mounted() {
         const self = this;
-        // Завантаження зображення
         import(`@/assets/img/${this.img}`)
         .then(module => {
             self.image = module.default;

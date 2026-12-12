@@ -48,9 +48,6 @@ import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-/**
- * Контролер для управління користувачами та автентифікацією
- */
 @RestController
 @RequestMapping("/api/user")
 public class UserController {
@@ -98,11 +95,6 @@ public class UserController {
 
     private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
-    /**
-     * Метод для реєстрації нового користувача
-     * @param userDTO об'єкт користувача з даними для реєстрації
-     * @return ResponseEntity з повідомленням про успіх або помилку реєстрації
-     */
     @PostMapping("/register")
     public ResponseEntity<Map<String, String>> reg(@RequestBody UserCreateDTO userDTO) {
         Map<String, String> response = new HashMap<>();
@@ -110,7 +102,6 @@ public class UserController {
 
         log.info("Attempting to register new user: login='{}', email='{}'", userDTO.getLogin(), userDTO.getEmail());
 
-        // Перевірка коректності даних користувача
         ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
         Validator validator = factory.getValidator();
 
@@ -123,12 +114,12 @@ public class UserController {
         } else if (userRepository.findByLogin(userDTO.getLogin()).isPresent()) {
             log.warn("Registration attempt with an already existing login: {}", userDTO.getLogin());
             response.put("to", "login");
-            response.put("error", "Користувач з таким login вже зареєстрован!");
+            response.put("error", "Користувач з таким login вже зареєстрований!");
             status = 401;
         } else if (userRepository.findByEmail(userDTO.getEmail()).isPresent()) {
             log.warn("Registration attempt with an already existing email: {}", userDTO.getEmail());
             response.put("to", "email");
-            response.put("error", "Користувач з таким email вже зареєстрован!");
+            response.put("error", "Користувач з таким email вже зареєстрований!");
             status = 401;
         } else if (userDTO.getPassword().length() > 50) {
             log.warn("Attempt to register with a password longer than 50 characters");
@@ -138,12 +129,10 @@ public class UserController {
         } else {
             log.debug("Saving new user to the database: {}", userDTO.getLogin());
 
-            // Шифрування пароля користувача
             userDTO.setPassword(passwordEncoder.encode(userDTO.getPassword()));
 
             User user = userMapper.fromCreateDTO(userDTO);
 
-            // Перевірка, чи існує роль "ROLE_USER" у базі даних
             user.addToRoles(roleService.findByType("USER"));
 
             userRepository.save(user);
@@ -153,12 +142,6 @@ public class UserController {
         return ResponseEntity.status(status).body(response);
     }
 
-    /**
-     * Метод для автентифікації користувача
-     * @param loginRequest дані для входу (логін, пароль та інформація про пристрій)
-     * @param request HTTP запит
-     * @return ResponseEntity з токенами доступу або повідомленням про помилку
-     */
     @PostMapping("/auth")
     public ResponseEntity<Map<String, String>> login(@RequestBody LoginDTO loginRequest, HttpServletRequest request) {
         String login = loginRequest.getLogin();
@@ -182,7 +165,6 @@ public class UserController {
             return ResponseEntity.status(401).body(response);
         }
 
-        // Авторизація користувача
         try {
             MyUserDetails myUserDetails = (MyUserDetails) userDetailsService.loadUserByUsername(login);
 
@@ -198,7 +180,6 @@ public class UserController {
             log.debug("User '{}' successfully authenticated", login);
 
             User myUser = userRepository.findByLogin(myUserDetails.getUsername()).orElse(null);
-            // Створення сесії користувача та токенів доступу та оновлення
             Session session = new Session(null, myUser, null, null, loginRequest.getDeviceName(), request.getHeader("X-Forwarded-For"), loginRequest.getDeviceType().toLowerCase(), null);
             session = sessionRepository.save(session);
 
@@ -208,7 +189,6 @@ public class UserController {
             accessTokenRepository.save(accessToken);
             refreshTokenRepository.save(refreshToken);
 
-            // У відповідь додаємо JWT токен з інформацією про користувача та ролі
             String accessTokenString = jwtUtil.generateToken(login, myUser.getId(), accessToken.getToken(), myUser.getAllPermissions().stream().map(PermissionType::asString).collect(Collectors.toList()));
 
             requestContext.setAuthentication(authentication);
@@ -238,12 +218,6 @@ public class UserController {
         }
     }
 
-    /**
-     * Метод для оновлення токену доступу
-     * @param refreshTokenDTO дані для оновлення токену
-     * @param request HTTP запит
-     * @return ResponseEntity з новими токенами або повідомленням про помилку
-     */
     @PostMapping("/auth/refresh-token")
     public ResponseEntity<Map<String, String>> refreshToken(@RequestBody RefreshTokenDTO refreshTokenDTO, HttpServletRequest request) {
         Map<String, String> response = new HashMap<>();
@@ -261,7 +235,6 @@ public class UserController {
         String accessTokenString;
 
         try {
-            // Видобуваємо токен доступу з JWT токена
             accessTokenString = jwtUtil.extractAccessToken(refreshTokenDTO.getAccessToken(), true);
             log.debug("Extracted access token string");
         } catch (MalformedJwtException | IllegalArgumentException e) {
@@ -306,11 +279,6 @@ public class UserController {
         }
     }
 
-    /**
-     * Метод для отримання інформації про користувача
-     * @param login логін користувача
-     * @return ResponseEntity з даними користувача або повідомленням про помилку
-     */
     @GetMapping("/get/{login}")
     public ResponseEntity<UserDTO> getUser(@PathVariable(name = "login") String login) {
         log.info("Fetching user profile for login='{}'", login);
@@ -345,12 +313,16 @@ public class UserController {
 
         log.info("Returning profile for user '{}'", login);
 
-        return ResponseEntity.ok(userMapper.toMaxViewDTO(
+        UserDTO userDTO = userMapper.toMaxViewDTO(
             user,
             StdOptional.of(sessionDTOList),
             StdOptional.of(MappingUtils.toDtoList(userDecisions, d -> decisionMapper.toDTO(d, StdOptional.ofNull(), StdOptional.empty(), false), DecisionDTO::getCreatedAt)),
-            StdOptional.ofEmptyList())
-        );
+            StdOptional.ofEmptyList());
+        boolean canSeeEmail = loggedUser != null && (Objects.equals(loggedUser.getId(), user.getId()) || loggedUser.hasRole("ADMIN") || loggedUser.hasRole("SUPER_ADMIN"));
+        if (!canSeeEmail) {
+            userDTO.setEmail(null);
+        }
+        return ResponseEntity.ok(userDTO);
     }
 
     @GetMapping("/get/{login}/puzzles")
@@ -378,11 +350,6 @@ public class UserController {
         ));
     }
 
-    /**
-     * Метод для видалення сесії користувача
-     * @param id ідентифікатор сесії
-     * @return ResponseEntity з повідомленням про успіх або помилку
-     */
     @DeleteMapping("/session/{id}")
     public ResponseEntity<Map<String, String>> deleteSession(@PathVariable(name = "id") Long id) {
         Map<String, String> response = new HashMap<>();
@@ -421,10 +388,6 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Метод для отримання таблиці лідерів
-     * @return ResponseEntity зі списком користувачів, відсортованих за рейтингом
-     */
     @GetMapping("/leaderboard")
     public ResponseEntity<List<UserDTO>> getLeaderboard() {
         log.debug("Fetching top 100 users by rating");
@@ -432,10 +395,6 @@ public class UserController {
         return ResponseEntity.ok(users.stream().map(userMapper::toMinViewDTO).collect(Collectors.toList()));
     }
 
-    /**
-     * Пошук користувачів за логіном
-     * GET /api/users/search?q=...&page=1&limit=20
-     */
     @GetMapping("/autocomplete")
     public ResponseEntity<List<Map<String, String>>> searchUsers(
             @RequestParam String q,
@@ -450,7 +409,6 @@ public class UserController {
             throw new BadRequestError("Пошуковий запит повинен містити щонайменше 3 символи");
         }
 
-        // Виконуємо пошук
         Page<User> usersPage = userRepository.searchByLogin(
                 q.toLowerCase(),
                 PageRequest.of(page, limit, Sort.by(Sort.Direction.ASC, "login"))
@@ -462,7 +420,6 @@ public class UserController {
                 "details", user.getName()
         )).toList());
 
-        // Маппінг в DTO (без чутливих даних типу паролю)
 //        Page<UserDTO> userSearchDTOs = usersPage.map(user -> userMapper.toMinViewDTO(user));
 //
 //        return ResponseEntity.ok(Map.of(

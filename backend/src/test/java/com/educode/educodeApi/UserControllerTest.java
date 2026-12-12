@@ -9,6 +9,8 @@ import com.educode.educodeApi.repositories.AccessTokenRepository;
 import com.educode.educodeApi.repositories.RefreshTokenRepository;
 import com.educode.educodeApi.repositories.SessionRepository;
 import com.educode.educodeApi.services.JwtUtil;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -16,9 +18,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -30,12 +34,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Integration tests for UserController
- * Tests cover registration, authentication, token management, user profiles, and search
- */
 @DisplayName("UserController Integration Tests")
 class UserControllerTest extends AbstractIntegrationTest {
+
+    private static final long EXPIRED_JWT_AGE_MS = 60 * 60 * 1000L;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -73,7 +75,6 @@ class UserControllerTest extends AbstractIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.success").value("Ви успішно зареєстровані!"));
 
-            // Verify user was saved in database
             User savedUser = userRepository.findByLogin("newuser").orElse(null);
             assertThat(savedUser).isNotNull();
             assertThat(savedUser.getEmail()).isEqualTo("newuser@test.com");
@@ -100,7 +101,7 @@ class UserControllerTest extends AbstractIntegrationTest {
                             .content(objectMapper.writeValueAsString(userCreateDTO)))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.to").value("login"))
-                    .andExpect(jsonPath("$.error").value("Користувач з таким login вже зареєстрован!"));
+                    .andExpect(jsonPath("$.error").value("Користувач з таким login вже зареєстрований!"));
         }
 
         @Test
@@ -121,7 +122,7 @@ class UserControllerTest extends AbstractIntegrationTest {
                             .content(objectMapper.writeValueAsString(userCreateDTO)))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.to").value("email"))
-                    .andExpect(jsonPath("$.error").value("Користувач з таким email вже зареєстрован!"));
+                    .andExpect(jsonPath("$.error").value("Користувач з таким email вже зареєстрований!"));
         }
 
         @Test
@@ -205,7 +206,6 @@ class UserControllerTest extends AbstractIntegrationTest {
                     .andExpect(jsonPath("$.refresh_token").exists())
                     .andReturn();
 
-            // Verify session was created
             assertThat(sessionRepository.findAll()).isNotEmpty();
             assertThat(accessTokenRepository.findAll()).isNotEmpty();
             assertThat(refreshTokenRepository.findAll()).isNotEmpty();
@@ -285,9 +285,8 @@ class UserControllerTest extends AbstractIntegrationTest {
                     .andExpect(jsonPath("$.access_token").value(not(equalTo(oldAccessTokenString))))
                     .andExpect(jsonPath("$.refresh_token").value(not(equalTo(oldRefreshTokenString))));
 
-            // Verify tokens were rotated
             AccessToken newAccessToken = accessTokenRepository.findByToken(oldAccessTokenString).orElse(null);
-            assertThat(newAccessToken).isNull(); // Old token should not exist anymore
+            assertThat(newAccessToken).isNull();
         }
 
         @Test
@@ -349,6 +348,25 @@ class UserControllerTest extends AbstractIntegrationTest {
                     .andExpect(jsonPath("$.del_access_token").value("1"))
                     .andExpect(jsonPath("$.del_refresh_token").value("1"));
         }
+
+        @Test
+        @DisplayName("Should drop only access token when JWT is expired")
+        void shouldKeepRefreshTokenWhenJwtExpired() throws Exception {
+            setupUser("testuser");
+            String secret = ReflectionTestUtils.getField(jwtUtil, "secret").toString();
+            String expiredJwt = Jwts.builder()
+                    .setSubject("testuser")
+                    .claim("access_token", UUID.randomUUID().toString())
+                    .setExpiration(new Date(System.currentTimeMillis() - EXPIRED_JWT_AGE_MS))
+                    .signWith(SignatureAlgorithm.HS256, secret)
+                    .compact();
+
+            mvc.perform(get("/api/user/get/testuser")
+                            .header("Authorization", "Bearer " + expiredJwt))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.del_access_token").value("1"))
+                    .andExpect(jsonPath("$.del_refresh_token").doesNotExist());
+        }
     }
 
     @Nested
@@ -369,8 +387,21 @@ class UserControllerTest extends AbstractIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.login").value("testuser"))
                     .andExpect(jsonPath("$.name").value("Test User Name"))
-                    .andExpect(jsonPath("$.email").value("testuser@test.com"))
+                    .andExpect(jsonPath("$.email").doesNotExist())
                     .andExpect(jsonPath("$.rating").value(1500));
+        }
+
+        @Test
+        @DisplayName("Should hide email when viewing other user's profile")
+        void shouldHideEmailForOtherProfile() throws Exception {
+            User viewer = setupUser("viewer");
+            setupUser("target");
+            loginUser(viewer);
+
+            mvc.perform(get("/api/user/get/target"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.login").value("target"))
+                    .andExpect(jsonPath("$.email").doesNotExist());
         }
 
         @Test
@@ -390,7 +421,6 @@ class UserControllerTest extends AbstractIntegrationTest {
             Session session = createSession(user);
             AccessToken accessToken = createAccessToken(user, session);
 
-            // Mock getAccessToken to return the current token
             when(userService.getAccessToken()).thenReturn(accessToken.getToken());
 
             // When & Then
@@ -466,7 +496,6 @@ class UserControllerTest extends AbstractIntegrationTest {
             mvc.perform(delete("/api/user/session/" + session.getId()))
                     .andExpect(status().isOk());
 
-            // Verify session was deleted
             assertThat(sessionRepository.findById(session.getId())).isEmpty();
         }
 
@@ -514,7 +543,6 @@ class UserControllerTest extends AbstractIntegrationTest {
             mvc.perform(delete("/api/user/session/" + user2Session.getId()))
                     .andExpect(status().isForbidden());
 
-            // Verify session was not deleted
             assertThat(sessionRepository.findById(user2Session.getId())).isPresent();
         }
 
@@ -739,7 +767,6 @@ class UserControllerTest extends AbstractIntegrationTest {
         }
     }
 
-    // Helper methods
 
     private Session createSession(User user) {
         Session session = new Session();

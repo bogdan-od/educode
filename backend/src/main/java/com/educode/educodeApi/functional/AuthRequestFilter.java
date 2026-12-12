@@ -1,10 +1,8 @@
 package com.educode.educodeApi.functional;
 
-import com.educode.educodeApi.lazyinit.AccessTokenInclude;
 import com.educode.educodeApi.models.AccessToken;
 import com.educode.educodeApi.models.User;
 import com.educode.educodeApi.repositories.AccessTokenRepository;
-import com.educode.educodeApi.repositories.SessionRepository;
 import com.educode.educodeApi.repositories.UserRepository;
 import com.educode.educodeApi.security.MyUserDetails;
 import com.educode.educodeApi.services.AccessTokenService;
@@ -23,7 +21,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -36,10 +33,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/**
- * Фільтр автентифікації запитів, який перехоплює HTTP-запити та перевіряє JWT токени.
- * Відповідає за обробку автентифікації користувачів та управління сесіями.
- */
 @Component
 @Order(1001)
 public class AuthRequestFilter extends OncePerRequestFilter {
@@ -47,39 +40,22 @@ public class AuthRequestFilter extends OncePerRequestFilter {
     private final UserDetailsService userDetailsService;
     private final JwtUtil jwtUtil;
     private final AccessTokenRepository accessTokenRepository;
-    private final SessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final RequestContext requestContext;
     private final AccessTokenService accessTokenService;
 
     private static final Logger log = LoggerFactory.getLogger(AuthRequestFilter.class);
 
-    /**
-     * Конструктор фільтра автентифікації.
-     * @param userDetailsService Сервіс для роботи з деталями користувача
-     * @param jwtUtil Утиліта для роботи з JWT
-     * @param accessTokenRepository Репозиторій токенів доступу
-     * @param userRepository Репозиторій користувачів
-     * @param sessionRepository Репозиторій сесій
-     */
     @Autowired
-    public AuthRequestFilter(UserDetailsService userDetailsService, JwtUtil jwtUtil, AccessTokenRepository accessTokenRepository, UserRepository userRepository, SessionRepository sessionRepository, RequestContext requestContext, AccessTokenService accessTokenService) {
+    public AuthRequestFilter(UserDetailsService userDetailsService, JwtUtil jwtUtil, AccessTokenRepository accessTokenRepository, UserRepository userRepository, RequestContext requestContext, AccessTokenService accessTokenService) {
         this.userDetailsService = userDetailsService;
         this.jwtUtil = jwtUtil;
         this.accessTokenRepository = accessTokenRepository;
         this.userRepository = userRepository;
-        this.sessionRepository = sessionRepository;
         this.requestContext = requestContext;
         this.accessTokenService = accessTokenService;
     }
 
-    /**
-     * Внутрішній метод фільтрації запитів.
-     * Перевіряє JWT токен, встановлює автентифікацію та керує сесіями користувачів.
-     * @param request HTTP запит
-     * @param response HTTP відповідь
-     * @param chain Ланцюг фільтрів
-     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -100,7 +76,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
                 .addArgument(request.getMethod())
                 .log();
 
-        // Отримуємо заголовок авторизації
         final String authorizationHeader = request.getHeader("Authorization");
 
         log.trace("Authorization header present: {}", authorizationHeader != null);
@@ -111,14 +86,12 @@ public class AuthRequestFilter extends OncePerRequestFilter {
         if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
             log.debug("Found Bearer token in Authorization header");
 
-            // Витягуємо JWT токен з заголовка
             jwt = authorizationHeader.substring(7);
             requestContext.setJwtToken(jwt);
 
             log.trace("JWT token extracted and set in request context");
 
             try {
-                // Витягуємо токен доступу з JWT токена
                 accessTokenString = jwtUtil.extractAccessToken(jwt);
                 log.debug("Access token successfully extracted from JWT");
             } catch (MalformedJwtException e) {
@@ -128,7 +101,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
                         .setCause(e)
                         .log();
 
-                // Якщо JWT токен не правильно сформовано, видаляємо його у користувача
                 ContentCachingResponseWrapper responseWrapper = new ContentCachingResponseWrapper(response);
                 chain.doFilter(request, responseWrapper);
                 Map<String, Object> responseNewValues = new HashMap<>();
@@ -146,7 +118,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
                         .setCause(e)
                         .log();
 
-                // Обробка простроченого JWT токена, видаляємо його у користувача
                 ContentCachingResponseWrapper responseWrapper = new ContentCachingResponseWrapper(response);
                 requestContext.setTokenExpired(true);
 
@@ -159,20 +130,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
 
                     Map<String, Object> responseNewValues = new HashMap<>();
                     responseNewValues.put("del_access_token", "1");
-                    responseNewValues.put("del_refresh_token", "1");
-                    Optional<AccessToken> accessToken = accessTokenService.findByToken(jwtUtil.extractAccessToken(jwt, true), Set.of(AccessTokenInclude.SESSION));
-
-                    if (accessToken.isPresent()) {
-                        log.debug("Found access token in database, attempting to delete associated session");
-                        try {
-                            sessionRepository.delete(accessToken.get().getSession());
-                            log.info("Successfully deleted session for expired token");
-                        } catch (ObjectOptimisticLockingFailureException ignored) {
-                            log.warn("Optimistic locking failure when deleting session for expired token");
-                        }
-                    } else {
-                        log.debug("Access token not found in database during expired token cleanup");
-                    }
 
                     writeToResponse(responseWrapper, response, responseNewValues);
                 }
@@ -185,7 +142,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
             log.trace("No Bearer token found in Authorization header");
         }
 
-        // Перевірка автентифікації
         Authentication authentication = requestContext.getAuthentication();
 
         log.trace("Current authentication status: {}", authentication != null ? authentication.getClass().getSimpleName() : "null");
@@ -211,7 +167,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
                         .addArgument(request.getRequestURI())
                         .log();
 
-                // Обробка случаю, коли токен доступу не знайдено в базі даних
                 ContentCachingResponseWrapper responseWrapper = new ContentCachingResponseWrapper(response);
                 chain.doFilter(request, responseWrapper);
                 Map<String, Object> responseNewValues = new HashMap<>();
@@ -228,7 +183,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
 
             log.debug("Loading user details for username: {}", username);
 
-            // Створення та встановлення автентифікації
             MyUserDetails userDetails = (MyUserDetails) this.userDetailsService.loadUserByUsername(username);
 
             UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
@@ -254,12 +208,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
         log.trace("Completed filter processing for request: {}", request.getRequestURI());
     }
 
-    /**
-     * Записує модифіковану відповідь у HTTP відповідь.
-     * @param responseWrapper Обгортка відповіді
-     * @param response HTTP відповідь
-     * @param newValues Нові значення для додавання у відповідь
-     */
     private void writeToResponse(ContentCachingResponseWrapper responseWrapper, HttpServletResponse response, Map<String, Object> newValues) {
         log.atDebug()
                 .setMessage("Writing modified response with new values: {}")
@@ -267,7 +215,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
                 .log();
 
         try {
-            // Отримуємо контент відповіді
             String responseContent = new String(responseWrapper.getContentAsByteArray(), StandardCharsets.UTF_8);
 
             log.trace("Original response content length: {}", responseContent != null ? responseContent.length() : 0);
@@ -275,7 +222,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
             ObjectMapper objectMapper = new ObjectMapper();
             objectMapper.configure(JsonGenerator.Feature.ESCAPE_NON_ASCII, false);
 
-            // Перетворюємо відповідь у Map
             Map<Object, Object> responseMap;
             if (responseContent != null && !responseContent.isEmpty()) {
                 responseMap = objectMapper.readValue(responseContent, Map.class);
@@ -285,11 +231,9 @@ public class AuthRequestFilter extends OncePerRequestFilter {
                 log.trace("Created new empty response Map");
             }
 
-            // Додаємо нові значення
             responseMap.putAll(newValues);
             log.debug("Added {} new values to response", newValues.size());
 
-            // Записуємо модифіковану відповідь
             String modifiedResponseContent = objectMapper.writeValueAsString(responseMap);
             log.trace("Serialized modified response content, length: {}", modifiedResponseContent.length());
 
@@ -312,7 +256,6 @@ public class AuthRequestFilter extends OncePerRequestFilter {
                     .setMessage("Failed to write modified response")
                     .setCause(e)
                     .log();
-            // Ігноруємо помилки вводу/виводу
         }
     }
 

@@ -1,6 +1,8 @@
 package com.educode.educodeApi.services;
 
+import com.educode.educodeApi.DTO.node.NodeUpdateDTO;
 import com.educode.educodeApi.enums.TreeNodeType;
+import com.educode.educodeApi.exceptions.NotFoundError;
 import com.educode.educodeApi.lazyinit.NodeInclude;
 import com.educode.educodeApi.models.Node;
 import com.educode.educodeApi.models.TreeNode;
@@ -13,9 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Сервис для работы с Node - содержит только специфичную для Node логику
- */
 @Service
 public class NodeService implements BaseEntityService<Node, Long> {
     private final NodeRepository nodeRepository;
@@ -40,22 +39,14 @@ public class NodeService implements BaseEntityService<Node, Long> {
         return lazyInitializerService;
     }
 
-    /**
-     * Создает новый Node с TreeNode
-     */
     @Transactional
     public Node createNode(String title, String description, TreeNode parent) {
-        // Создаем TreeNode (узлы могут иметь детей)
         TreeNode treeNode = treeNodeService.createTreeNode(parent, TreeNodeType.NODE, true);
 
-        // Создаем Node
         Node node = new Node(title, description, treeNode);
         return nodeRepository.save(node);
     }
 
-    /**
-     * Находит Node по TreeNode
-     */
     @Transactional(readOnly = true)
     public Node findByTreeNode(TreeNode treeNode) {
         if (treeNode == null) return null;
@@ -70,34 +61,24 @@ public class NodeService implements BaseEntityService<Node, Long> {
         return node;
     }
 
-    /**
-     * Обновляет Node
-     */
     @Transactional
-    public Node update(Node node) {
-        return nodeRepository.save(node);
+    public void updateNode(Long id, NodeUpdateDTO update, boolean changeParent, TreeNode newParent) {
+        Node current = nodeRepository.findById(id).orElseThrow(NotFoundError::new);
+        if (changeParent) {
+            treeNodeService.changeParent(current.getTreeNode(), newParent);
+        }
+        current.setTitle(update.title());
+        current.setDescription(update.description());
     }
 
     /**
-     * Удаляет Node (также удалится связанный TreeNode через cascade)
+     * Видаляє Node (також видаляється пов'язаний TreeNode через cascade)
      */
     @Transactional
     public void delete(Node node) {
         if (node != null) {
             nodeRepository.delete(node);
         }
-    }
-
-    /**
-     * Переносит Node к другому родителю
-     */
-    @Transactional
-    public void moveNode(Node node, TreeNode newParent) {
-        if (node == null || node.getTreeNode() == null) return;
-
-        TreeNode treeNode = node.getTreeNode();
-        treeNode.setParent(newParent);
-        treeNodeService.save(treeNode);
     }
 
     @Transactional(readOnly = true)

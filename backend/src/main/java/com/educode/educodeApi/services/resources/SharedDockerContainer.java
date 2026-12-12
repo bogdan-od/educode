@@ -4,9 +4,6 @@ import com.educode.educodeApi.services.DockerClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Ресурс Docker контейнера
- */
 public class SharedDockerContainer extends SharedResource {
     private final String containerName;
     private final DockerClient dockerClient;

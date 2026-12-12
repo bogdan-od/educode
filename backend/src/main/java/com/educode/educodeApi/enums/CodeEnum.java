@@ -13,7 +13,6 @@ public interface CodeEnum<T> {
     static <E extends Enum<E> & CodeEnum<T>, T> E fromCode(Class<E> enumClass, T code) {
         if (code == null) return null;
 
-        // Берём (или создаём) кеш для данного enum
         Map<Object, Enum<?>> enumMap = CACHE.computeIfAbsent(enumClass, cls -> {
             Map<Object, Enum<?>> map = new HashMap<>();
             for (E constant : (E[]) cls.getEnumConstants()) {

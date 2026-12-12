@@ -10,26 +10,13 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Клас, що реалізує інтерфейс UserDetails для роботи з Spring Security.
- * Відповідає за надання інформації про користувача для автентифікації та авторизації.
- */
 public class MyUserDetails implements UserDetails {
-    // Об'єкт користувача, що містить основну інформацію
     private User user;
 
-    /**
-     * Конструктор класу MyUserDetails.
-     * @param user об'єкт користувача, на основі якого створюється UserDetails
-     */
     public MyUserDetails(User user) {
         this.user = user;
     }
 
-    /**
-     * Отримує колекцію прав доступу користувача.
-     * @return колекція об'єктів GrantedAuthority, що представляють ролі користувача
-     */
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         Set<GrantedAuthority> authorities = new HashSet<>();
@@ -44,8 +31,6 @@ public class MyUserDetails implements UserDetails {
 
         return authorities;
     }
-
-    // Інші методи, що реалізують інтерфейс UserDetails
 
     @Override
     public String getPassword() {

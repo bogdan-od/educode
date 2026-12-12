@@ -21,7 +21,6 @@
     </div>
     <hr>
     <div v-if="notifications && notifications.length > 0" class="pannel">
-        <!-- Блок пагінації -->
         <div class="pagination">
             <button 
                 class="pagination-btn" 
@@ -38,7 +37,6 @@
             >
                 <i class="fa fa-chevron-right"></i>
             </button>
-            <!-- Вибір кількості елементів на сторінці -->
             <div class="items-per-page">
                 <label for="pageLimitInput">Кількість на сторінці: </label>
                 <input 
@@ -101,7 +99,7 @@ const loadNotifications = async () => {
         }
     }).catch(err => {
         console.error(err);
-        error.value = "Нажаль, ми не змогли загрузити повідомлення - сталася помилка";        
+        error.value = "На жаль, ми не змогли завантажити повідомлення - сталася помилка";        
     });
 }
 
@@ -123,12 +121,10 @@ onMounted(() => {
     position: relative;
 }
 
-// Стилі для блоку пагінації
 .pagination {
     @include display-flex($align-items: center);
     gap: 10px;
 
-    // Стилі для кнопок пагінації
     button.pagination-btn {
         @include display-flex($justify-content: center);
         display: inline-flex;
@@ -150,12 +146,10 @@ onMounted(() => {
         }
     }
 
-    // Стилі для блоку вибору кількості елементів
     .items-per-page {
         @include display-flex($align-items: center);
         gap: 10px;
 
-        // Стилі для поля введення
         input {
             width: 50px;
             height: 30px;
@@ -165,14 +159,12 @@ onMounted(() => {
             padding: 5px;
             transition: background-color 0.2s ease-in-out;
 
-            // Видалення кнопок спінера для Chrome, Safari, Edge, Opera
             &::-webkit-outer-spin-button,
             &::-webkit-inner-spin-button {
                 -webkit-appearance: none;
                 margin: 0;
             }
             
-            // Видалення кнопок спінера для Firefox
             &[type="number"] {
                 -moz-appearance: textfield;
                 appearance: textfield;
@@ -180,7 +172,6 @@ onMounted(() => {
         }
     }
     
-    // Відступи між елементами пагінації
     *:not(:last-child) {
         margin-right: 10px;
     }

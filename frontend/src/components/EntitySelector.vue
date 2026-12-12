@@ -2,7 +2,6 @@
     <div class="entity-selector-wrapper">
         <label v-if="label" class="form-label">{{ label }}</label>
         <div class="entity-selector" ref="container">
-            <!-- ОБНОВЛЕНО: Добавлен :class="{ invalid: props.invalid }" -->
             <div class="selected-display" @click="toggleDropdown" :class="{ invalid: props.invalid }">
                 <span v-if="selectedItem">{{ selectedItem.title }}</span>
                 <span v-else-if="modelValue" class="placeholder">Завантаження...</span>
@@ -28,12 +27,11 @@
                     <div v-if="error" class="error-message">{{ error }}</div>
                     <div v-if="currentItems.length === 0 && !error" class="empty-message">Порожньо</div>
                     <div v-for="item in currentItems" :key="item.type + '-' + item.id" class="item-row">
-                        <!-- Кликабельная область для навигации (только для узлов) -->
+                        <!-- Клікабельна зона для навігації (лише для вузлів) -->
                         <div class="item-info" @click="item.type === 'node' ? navigateTo(item) : null" :class="{ 'navigable': item.type === 'node' }">
                             <i :class="item.type === 'node' ? 'fa-solid fa-folder' : 'fa-solid fa-users'"></i>
                             <span>{{ item.title }}</span>
                         </div>
-                        <!-- Кнопка выбора -->
                         <button v-if="isSelectable(item)" @click="selectItem(item)" class="select-btn">
                             Обрати
                         </button>
@@ -41,7 +39,6 @@
                 </div>
             </div>
         </div>
-        <!-- ДОБАВЛЕНО: Сообщение об ошибке валидации -->
         <div v-if="props.invalid && props.errorMessage" class="error-message validation-error">
           {{ props.errorMessage }}
         </div>
@@ -56,10 +53,10 @@ import { onClickOutside } from '@vueuse/core';
 import { handleApiError } from '@/services/errorHandler.js';
 
 const props = defineProps({
-  modelValue: [Number, String], // Может быть nodeId, groupId или treeNodeId
+  modelValue: [Number, String], // Може бути nodeId, groupId або treeNodeId
   label: String,
   entityType: { type: String, default: 'node' }, // 'node', 'group', or 'tree-node'
-  // --- НОВЫЕ PROPS ---
+  useTreeNodeId: Boolean,
   invalid: {
     type: Boolean,
     default: false,
@@ -68,7 +65,6 @@ const props = defineProps({
     type: String,
     default: '',
   }
-  // --- КОНЕЦ НОВЫХ PROPS ---
 });
 const emit = defineEmits(['update:modelValue']);
 
@@ -82,16 +78,14 @@ const container = ref(null);
 
 onClickOutside(container, () => isOpen.value = false);
 
-// Загрузка корневых элементов
 const fetchRootItems = async () => {
     isLoading.value = true;
     error.value = '';
     currentItems.value = [];
     history.value = [];
     try {
-        // Используем /api/node/roots, который возвращает только корневые *узлы*
+        // Використовуємо /api/node/roots, який повертає лише кореневі *вузли*
         const res = await apiClient.get('/node/roots');
-        // --- ИСПРАВЛЕНИЕ: API возвращает { "nodes": [...] } ---
         currentItems.value = res.data.nodes.map(n => ({ ...n, type: 'node' }));
     } catch(err) {
         handleApiError(err);
@@ -101,13 +95,12 @@ const fetchRootItems = async () => {
     }
 };
 
-// Загрузка дочерних элементов по treeNodeId
 const fetchChildren = async (node) => {
     isLoading.value = true;
     error.value = '';
     currentItems.value = [];
     
-    // Ищем узел в истории, чтобы не дублировать
+    // Шукаємо вузол в історії, щоб не дублювати
     if (!history.value.find(h => h.id === node.id)) {
         history.value.push({ id: node.id, title: node.title, treeNodeId: node.treeNodeId });
     }
@@ -116,14 +109,12 @@ const fetchChildren = async (node) => {
         const response = await apiClient.get(`/tree-node/${node.treeNodeId}/children`);
         const { childNodes = [], childGroups = [] } = response.data;
         
-        // --- ИСПРАВЛЕНИЕ: Маппинг ID из DTO ---
-        // NodeViewDTO имеет `id`, `treeNodeId`
-        // GroupViewDTO имеет `id`, `treeNodeId`
+        // NodeViewDTO має `id`, `treeNodeId`
+        // GroupViewDTO має `id`, `treeNodeId`
         const items = [
             ...childNodes.map(n => ({ ...n, type: 'node' })), 
             ...childGroups.map(g => ({ ...g, type: 'group' }))
         ];
-        // --- КОНЕЦ ИСПРАВЛЕНИЯ ---
 
         items.sort((a, b) => a.title.localeCompare(b.title));
         currentItems.value = items;
@@ -146,7 +137,7 @@ const goBack = () => {
         fetchRootItems();
     } else {
         const parent = history.value[history.value.length - 1];
-        // Нужно перезагрузить, т.к. history.pop() удалил текущий
+        // Потрібно перезавантажити, бо history.pop() видалив поточний
         fetchChildren(parent);
     }
 };
@@ -158,25 +149,21 @@ const goTo = (nodeId) => {
         const index = history.value.findIndex(h => h.id === nodeId);
         if (index > -1) {
             const node = history.value[index];
-            history.value.splice(index); // Обрезаем историю
+            history.value.splice(index);
             fetchChildren(node);
         }
     }
 };
 
 const isSelectable = (item) => {
-    if (props.entityType === 'tree-node') return true; // Выбираем любой
-    return props.entityType === item.type; // Выбираем 'node' или 'group'
+    if (props.entityType === 'tree-node') return true;
+    return props.entityType === item.type;
 };
 
 const selectItem = (item) => {
     selectedItem.value = item;
-    let emittedValue = null;
-    if (props.entityType === 'node') emittedValue = item.id;
-    else if (props.entityType === 'group') emittedValue = item.id;
-    else if (props.entityType === 'tree-node') emittedValue = item.treeNodeId;
-    
-    emit('update:modelValue', emittedValue);
+    const useTreeNodeId = props.useTreeNodeId || props.entityType === 'tree-node';
+    emit('update:modelValue', useTreeNodeId ? item.treeNodeId : item.id);
     isOpen.value = false;
 };
 
@@ -189,7 +176,6 @@ const toggleDropdown = () => {
     }
 };
 
-// Загрузка инфо о выбранном элементе при инициализации
 const loadInitialItem = async (id) => {
     if (!id) {
         selectedItem.value = null;
@@ -200,7 +186,6 @@ const loadInitialItem = async (id) => {
     let endpointId = id;
 
     if (itemType === 'tree-node') {
-        // Если тип 'tree-node', нам нужно узнать, 'node' это или 'group'
         try {
             const nodeRes = await apiClient.get(`/node/by-tree-node/${id}`);
             selectedItem.value = { ...nodeRes.data, type: 'node', id: nodeRes.data.nodeId };
@@ -216,9 +201,9 @@ const loadInitialItem = async (id) => {
              }
         }
     } else {
-        // Если тип 'node' или 'group', ID - это ID самого 'node' или 'group'
          try {
-            const res = await apiClient.get(`/${itemType}/${endpointId}`);
+            const path = props.useTreeNodeId ? `/${itemType}/by-tree-node/${id}` : `/${itemType}/${endpointId}`;
+            const res = await apiClient.get(path);
             selectedItem.value = { ...res.data, type: itemType };
          } catch(e) {
             console.error("Failed to load initial entity", e);
@@ -256,11 +241,9 @@ watch(() => props.modelValue, (newVal, oldVal) => {
     .placeholder { color: var(--secondary-color); font-family: $form-font; }
     span { font-family: $form-font; }
     
-    // --- СТИЛИ ВАЛИДАЦИИ ---
     &.invalid {
       border-color: var(--error-color);
     }
-    // --- КОНЕЦ СТИЛЕЙ ВАЛИДАЦИИ ---
 }
 .dropdown {
     position: absolute; top: 105%; left: 0; width: 100%;
@@ -290,7 +273,6 @@ watch(() => props.modelValue, (newVal, oldVal) => {
     font-family: $form-font;
 }
 .error-message { color: var(--error-color); }
-// --- СТИЛИ ВАЛИДАЦИИ ---
 .validation-error {
   font-family: $form-font;
   color: var(--error-color);
@@ -299,7 +281,6 @@ watch(() => props.modelValue, (newVal, oldVal) => {
   padding: 0;
   text-align: left;
 }
-// --- КОНЕЦ СТИЛЕЙ ВАЛИДАЦИИ ---
 
 .item-row {
     display: flex; justify-content: space-between; align-items: center;

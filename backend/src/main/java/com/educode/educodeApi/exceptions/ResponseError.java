@@ -11,9 +11,6 @@ import org.springframework.http.HttpStatus;
 import java.util.Map;
 
 
-/**
- * Base exception for controllable HTTP responses. Wraps client-visible message + log descriptor.
- */
 public class ResponseError extends RuntimeException {
     private final HttpStatus status;
     private final String clientMessage;

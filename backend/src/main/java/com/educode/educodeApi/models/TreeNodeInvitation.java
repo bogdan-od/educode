@@ -8,9 +8,6 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Приглашение для присоединения к TreeNode
- */
 @Entity
 @Table(name = "tree_node_invitations", indexes = {
     @Index(name = "idx_invitation_code", columnList = "code"),
@@ -27,7 +24,6 @@ public class TreeNodeInvitation {
     @Column(unique = true, nullable = false)
     private String code;
 
-    // Пользователи, которым предназначено приглашение
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "tree_node_invitation_users",
@@ -36,8 +32,7 @@ public class TreeNodeInvitation {
     )
     private Set<User> users = new HashSet<>();
 
-    // Роли, которые будут назначены при принятии приглашения
-    @ManyToMany(fetch = FetchType.EAGER) // Eager для маппера
+    @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "tree_node_invitation_roles",
             joinColumns = @JoinColumn(name = "invitation_id"),
@@ -47,7 +42,6 @@ public class TreeNodeInvitation {
 
     private boolean active = true;
 
-    // ИСПРАВЛЕНО: nullable = true, убран DEFAULT
     @Column(nullable = true)
     private LocalDateTime expiresAt;
 
@@ -55,9 +49,8 @@ public class TreeNodeInvitation {
     @Column(columnDefinition = "TINYINT NOT NULL DEFAULT 0", nullable = false)
     private InvitationType invitationType = InvitationType.PUBLIC;
 
-    // ИСПРАВЛЕНО: FetchType.LAZY
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "allowed_tree_node_id") // Новое поле
+    @JoinColumn(name = "allowed_tree_node_id")
     private TreeNode allowedTreeNode;
 
     @Column(nullable = false, columnDefinition = "BIT(1) DEFAULT 1")
@@ -139,14 +132,12 @@ public class TreeNodeInvitation {
     }
 
     public boolean isExpired() {
-        // ИСПРАВЛЕНО: Проверяем, что expiresAt не null
         return expiresAt != null && expiresAt.isBefore(LocalDateTime.now());
     }
 
     public boolean isActive() {
         return active && !isExpired();
     }
-
 
     @Override
     public boolean equals(Object o) {

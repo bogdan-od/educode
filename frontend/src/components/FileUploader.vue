@@ -34,7 +34,6 @@
       </div>
     </label>
 
-    <!-- previews -->
     <ul class="fu-previews" v-if="showPreviews && previews.length">
       <li v-for="p in previews" :key="p.id" class="fu-preview">
         <img v-if="p.type.startsWith('image/')" :src="p.url" :alt="p.name" />
@@ -73,7 +72,6 @@ const error = ref('');
 const previews = ref([]);
 const nextId = ref(1);
 
-// Генерация уникального ID для input
 const inputId = computed(() => {
   if (props.id) return props.id;
   return `fu_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -92,7 +90,6 @@ function clearPreviews() {
 
 onUnmounted(clearPreviews);
 
-// Отслеживание изменений modelValue
 watch(() => props.modelValue, (newValue) => {
   clearPreviews();
   if (!newValue) return;
@@ -105,7 +102,6 @@ watch(() => props.modelValue, (newValue) => {
   });
 }, { immediate: true });
 
-// Отображение имен файлов
 const filesDisplay = computed(() => {
   const val = props.modelValue;
   if (!val) return '';
@@ -153,7 +149,6 @@ function validateFiles(fileList) {
   
   const files = Array.from(fileList);
   
-  // Проверка количества файлов
   if (!props.multiple && files.length > 1) {
     error.value = 'Можна вибрати лише один файл';
     emit('error', error.value);
@@ -166,9 +161,7 @@ function validateFiles(fileList) {
     return { ok: false };
   }
 
-  // Проверка каждого файла
   for (const file of files) {
-    // Проверка типа файла
     if (props.accept && props.accept.trim()) {
       const acceptedTypes = props.accept.split(',').map(s => s.trim()).filter(Boolean);
       const isValidType = acceptedTypes.some(acceptType => {
@@ -189,7 +182,6 @@ function validateFiles(fileList) {
       }
     }
     
-    // Проверка размера файла
     if (file.size > props.maxSize) {
       error.value = `Файл "${file.name}" занадто великий (${formatSize(file.size)})`;
       emit('error', error.value);
@@ -206,7 +198,6 @@ function setFiles(files) {
   emit('update:modelValue', newValue);
   emit('change', newValue);
   
-  // Обновление превью
   clearPreviews();
   if (files && files.length > 0) {
     files.forEach(file => makePreview(file));
@@ -218,7 +209,7 @@ function onChange(e) {
   const validation = validateFiles(inputEl.files);
   
   if (!validation.ok) {
-    // Очищаем input для возможности повторного выбора того же файла
+    // Очищуємо input, щоб можна було повторно вибрати той самий файл
     inputEl.value = '';
     if (props.multiple) {
       setFiles([]);
@@ -238,7 +229,6 @@ function onDragOver(e) {
 
 function onDragLeave(e) {
   e.preventDefault();
-  // Проверяем, что мы действительно покинули область
   if (!e.currentTarget.contains(e.relatedTarget)) {
     isDragOver.value = false;
   }
@@ -256,7 +246,6 @@ function onDrop(e) {
   
   setFiles(validation.files);
   
-  // Обновляем input элемент
   nextTick(() => {
     if (input.value) {
       input.value.value = '';
@@ -271,18 +260,15 @@ function openPicker() {
 }
 
 function onFocus() {
-  // Можно добавить логику для стилей фокуса
 }
 
 function onBlur() {
-  // Можно добавить логику для потери фокуса
 }
 
 function removeById(id) {
   const previewIndex = previews.value.findIndex(p => p.id === id);
   if (previewIndex === -1) return;
   
-  // Удаляем превью и освобождаем URL
   const [removedPreview] = previews.value.splice(previewIndex, 1);
   if (removedPreview && removedPreview.url && removedPreview.url.startsWith('blob:')) {
     URL.revokeObjectURL(removedPreview.url);
@@ -292,18 +278,15 @@ function removeById(id) {
   if (!currentValue) return;
   
   if (!Array.isArray(currentValue)) {
-    // Единственный файл - очищаем полностью
     emit('update:modelValue', null);
     emit('change', null);
     
-    // Очищаем input
     if (input.value) {
       input.value.value = '';
     }
     return;
   }
   
-  // Множественные файлы - удаляем конкретный
   const newFiles = currentValue.slice();
   newFiles.splice(previewIndex, 1);
   
@@ -317,13 +300,11 @@ function removeById(id) {
   font-family: inherit; 
   width: 100%;
 
-  // Переменные для тем
   --accent: #0b74de;
   --error-color: #ef4444;
   --success-color: #10b981;
 }
 
-// Светлая тема
 :global(body.light) .file-uploader {
   --fu-bg: rgba(var(--button-bg-cover), 0.5);
   --fu-border: var(--weak-color);
@@ -335,7 +316,6 @@ function removeById(id) {
   --fu-dragover-bg: rgba(11, 116, 222, 0.05);
 }
 
-// Темная тема  
 :global(body.dark) .file-uploader {
   --fu-bg: rgba(var(--button-bg-cover), 0.3);
   --fu-border: var(--weak-color);
@@ -532,7 +512,6 @@ function removeById(id) {
   }
 }
 
-// Анимации
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-2px); }
@@ -543,7 +522,6 @@ function removeById(id) {
   animation: shake 0.3s ease-in-out;
 }
 
-// Адаптивность
 @media (max-width: 768px) {
   .fu-control {
     padding: 0.75rem;

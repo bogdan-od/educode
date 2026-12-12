@@ -8,9 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для пакетных операций с TreeNode
- */
 @Service
 public class TreeNodeBatchService {
     private final TreeNodeRepository treeNodeRepository;
@@ -25,9 +22,6 @@ public class TreeNodeBatchService {
         this.resourceService = resourceService;
     }
 
-    /**
-     * Пакетное добавление участников к узлу
-     */
     @Transactional
     public List<TreeNodeMember> addMembersBatch(TreeNode treeNode,
                                                 Set<User> users,
@@ -45,9 +39,6 @@ public class TreeNodeBatchService {
         return members;
     }
 
-    /**
-     * Пакетное назначение Puzzle нескольким узлам
-     */
     @Transactional
     public void assignPuzzleToMultipleNodes(Puzzle puzzle, Set<TreeNode> treeNodes) {
         for (TreeNode treeNode : treeNodes) {
@@ -55,9 +46,6 @@ public class TreeNodeBatchService {
         }
     }
 
-    /**
-     * Пакетное назначение нескольких Puzzle одному узлу
-     */
     @Transactional
     public void assignMultiplePuzzlesToNode(Set<Puzzle> puzzles, TreeNode treeNode) {
         TreeNode loaded = treeNodeRepository.findById(treeNode.getId()).orElse(null);
@@ -69,9 +57,6 @@ public class TreeNodeBatchService {
         }
     }
 
-    /**
-     * Массовое обновление ролей участников
-     */
     @Transactional
     public void updateMemberRolesBatch(Map<TreeNodeMember, Set<Role>> memberRolesMap) {
         for (Map.Entry<TreeNodeMember, Set<Role>> entry : memberRolesMap.entrySet()) {
@@ -79,9 +64,6 @@ public class TreeNodeBatchService {
         }
     }
 
-    /**
-     * Копирование всех участников из одного узла в другой
-     */
     @Transactional
     public void copyMembersFromNode(TreeNode source, TreeNode target) {
         TreeNode loadedSource = treeNodeRepository.findById(source.getId()).orElse(null);

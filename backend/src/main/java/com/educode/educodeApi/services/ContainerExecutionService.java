@@ -101,13 +101,13 @@ public class ContainerExecutionService {
             });
 
             log.debug("Starting checker and user threads");
-            checkerThread.start();
-            Thread.sleep(500);
-            checkerLogCollector.startLogCollection("", Paths.get(userContainer.getTmpDirPath()).resolve("checker_log"), Paths.get(checkerDTO.logPath()));
-            userRunThread.start();
-
-            checkerThread.join();
-            userRunThread.join();
+            try (var logs = checkerLogCollector.startLogCollection(checkerDTO.logPath(),
+                    Paths.get(userContainer.getTmpDirPath()).resolve("checker_log"), Paths.get(checkerDTO.logPath()))) {
+                checkerThread.start();
+                userRunThread.start();
+                checkerThread.join();
+                userRunThread.join();
+            }
             log.debug("Both threads completed");
 
             if (ex.get() == null) {
@@ -143,8 +143,10 @@ public class ContainerExecutionService {
         log.debug("User code executed successfully");
 
         log.trace("Executing checker code with time limit: {}s", checkerTimeLimit);
-        checkerLogCollector.startLogCollection("", Paths.get(userContainer.getTmpDirPath()).resolve("checker_log"), Paths.get(checkerDTO.logPath()));
-        checkerContainer.execute(null, checkerTimeLimit, TaskType.OUTPUT_CHECKING, ContainerType.CHECKER);
+        try (var logs = checkerLogCollector.startLogCollection(checkerDTO.logPath(),
+                Paths.get(userContainer.getTmpDirPath()).resolve("checker_log"), Paths.get(checkerDTO.logPath()))) {
+            checkerContainer.execute(null, checkerTimeLimit, TaskType.OUTPUT_CHECKING, ContainerType.CHECKER);
+        }
         log.debug("Checker code executed successfully");
 
         InteractiveResult result = userContainer.parseInteractiveResult();

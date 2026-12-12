@@ -27,8 +27,10 @@
          <EntitySelector 
             v-model="newParentId"
             entity-type="node"
+            use-tree-node-id
             label="Новий батьківський вузол (необов'язково)"
         />
+        <button v-if="newParentId != null" type="button" @click="newParentId = null">Без батьківського вузла</button>
         <br>
         <LinkBtn @click="moveGroup" img="wave2.svg" anim="go" :disabled="submitting">
             <i class="fa-solid fa-truck-moving"></i> Перемістити
@@ -95,7 +97,6 @@ const loadGroup = async () => {
         originalParentId.value = group.parentId;
         treeNodeId.value = group.treeNodeId;
 
-        // Check permissions
         canEdit.value = await hasPermission(treeNodeId.value, 'EDIT_GROUPS');
         canDelete.value = await hasPermission(treeNodeId.value, 'DELETE_GROUPS');
         canMove.value = await hasPermission(treeNodeId.value, 'MOVE_GROUPS');
@@ -139,7 +140,7 @@ const moveGroup = async () => {
             params: { newParentId: newParentId.value || null }
         });
         store.dispatch('addSuccessMessage', 'Групу успішно переміщено');
-        originalParentId.value = newParentId.value; // Обновляем "оригинал"
+        originalParentId.value = newParentId.value;
         clearPermissionCache(treeNodeId.value);
     } catch (error) {
         handleApiError(error);

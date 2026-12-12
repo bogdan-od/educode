@@ -1,13 +1,9 @@
-<!-- Основний скрипт компоненту -->
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
 </script>
 
-<!-- Шаблон компоненту -->
 <template>
-    <!-- Шапка сайту -->
     <header>
-        <!-- Логотип та назва сайту -->
         <div class="logo">
             <img alt="logo" src="@/assets/img/logo.webp" />
             <div class="text">
@@ -15,7 +11,6 @@ import { RouterLink, RouterView } from 'vue-router'
                 <span class="description">Програмне забезпечення для навчання</span>
             </div>
         </div>
-        <!-- Навігаційні посилання та кнопка меню -->
         <div class="links">
             <!-- Посилання для десктопної версії (при ширині екрана більше 780px) -->
             <Link v-if="screenWidth > 780" to="/" :active="current_path == '/'">Головна</Link>
@@ -29,15 +24,12 @@ import { RouterLink, RouterView } from 'vue-router'
                 </div>
             </button>
         </div>
-        <!-- Бокове навігаційне меню -->
         <nav :class="{'opened': navOpened}">
             <span class="nav-title">Educode</span>
             <div>
-                <!-- Посилання для мобільної версії -->
                 <LinkBtn v-if="screenWidth <= 780" to="/" anim="bg-scale"><i class="fa fa-home"></i> Головна</LinkBtn>
                 <LinkBtn v-if="screenWidth <= 780" to="/about" anim="bg-scale"><i class="fa-regular fa-address-card"></i> Про нас</LinkBtn>
                 
-                <!-- Посилання для авторизованих користувачів -->
                 <LinkBtn v-if="authorized" to="/user" anim="bg-scale"><i class="fa fa-user"></i> Особистий кабінет</LinkBtn>
                 <LinkBtn v-if="authorized" to="/notifications" anim="bg-scale"><i class="fa fa-bell"></i> Повідомлення</LinkBtn>
                 <LinkBtn v-if="authorized" to="/my-homework" anim="bg-scale"><i class="fa-solid fa-book"></i> Мої домашні завдання</LinkBtn>
@@ -45,18 +37,15 @@ import { RouterLink, RouterView } from 'vue-router'
                 <LinkBtn v-if="authorized && userHasPermission('CREATE_PUZZLES')" to="/add/puzzle" anim="bg-scale"><i class="fa fa-puzzle-piece"></i> Додати задачу</LinkBtn>
                 <LinkBtn v-if="authorized && userHasPermission('CREATE_PUZZLES')" to="/create/checker" anim="bg-scale"><i class="fa-solid fa-microchip"></i> Створити checker</LinkBtn>
                 
-                <!-- Посилання для неавторизованих користувачів -->
                 <LinkBtn v-if="!authorized" to="/login" anim="bg-scale"><i class="fa fa-sign-in"></i> Увійти</LinkBtn>
                 <LinkBtn v-if="!authorized" to="/register" anim="bg-scale"><i class="fa fa-user-plus"></i> Зареєструватися</LinkBtn>
                 
-                <!-- Загальні посилання -->
                 <LinkBtn to="/leaderboard" anim="bg-scale"><i class="fa-solid fa-medal"></i> Таблиця лідерів</LinkBtn>
                 <LinkBtn to="/puzzles" anim="bg-scale"><i class="fa-solid fa-puzzle-piece"></i> Задачі</LinkBtn>
                 <LinkBtn to="/nodes" anim="bg-scale"><i class="fa-solid fa-sitemap"></i> Навігатор</LinkBtn>
                 <LinkBtn to="/join" anim="bg-scale"><i class="fa-solid fa-link"></i> Ввести код запрошення</LinkBtn>
             </div>
         </nav>
-        <!-- Кнопка перемикання теми -->
         <button class="toggle-theme" @click="toggleTheme">
             <div class="content" :style="`--pos: ${toggleThemePos}`">
                 <i class="fa-solid fa-sun"></i>
@@ -73,13 +62,10 @@ import { RouterLink, RouterView } from 'vue-router'
         </RouterLink>
     </header>
 
-    <!-- Затемнення фону при відкритому меню -->
     <div class="black-background" :class="{'visible': navOpened}" @click="toggleNav"></div>
 
-    <!-- Індикатор завантаження -->
     <Preloader v-if="isLoading" fullScreen="true" />
 
-    <!-- Блок повідомлень -->
     <div class="messages">
         <div v-for="(message, i) in getMessages" :key="i" class="message" :class="{'success': message.type == 'success', 'error': message.type == 'error'}" :style="`--i: ${i}`">
             <div class="wrapper">
@@ -89,32 +75,26 @@ import { RouterLink, RouterView } from 'vue-router'
         </div>
     </div>
 
-    <!-- Основний контент -->
     <main>
         <RouterView :showPreloader="showPreloader" :closePreloader="closePreloader" />
     </main>
 
-    <!-- Підвал сайту -->
     <footer>
         <div class="cols">
-            <!-- Контактна інформація -->
             <div class="col">
                 <h3>Контакти</h3>
                 <p>З питань дозволу додавання задач писати на:</p>
                 <Link href="mailto:bogdan040275@ukr.net" :line="true"><i class="fa-regular fa-envelope"></i> bogdan040275@ukr.net</Link>
             </div>
-            <!-- Інформація про проект -->
             <div class="col">
                 <h3>Про нас</h3>
                 <p>Це проект для навчання програмуванню, у якому можна вирішувати задачі та тестувати ваші розв'язки.</p>
             </div>
-            <!-- Додаткові посилання -->
             <div class="col">
                 <h3>Посилання</h3>
                 <Link to="/puzzles">Задачі з програмування</Link>
             </div>
         </div>
-        <!-- Копірайт та атрибуція -->
         <p>© Всі права захищені 2025</p>
         <p>Part of the images and graphics on this site were created using resources from <a rel="nofollow" href="https://www.freepik.com" target="_blank">Freepik</a>.</p>
     </footer>
@@ -136,7 +116,6 @@ import { RouterLink, RouterView } from 'vue-router'
 </template>
 
 <script>
-    // Імпорт необхідних компонентів та модулів
     import LinkBtn from '@/components/LinkBtn.vue';
     import Link from '@/components/Link.vue';
     import Preloader from '@/components/Preloader.vue';
@@ -148,14 +127,12 @@ import { RouterLink, RouterView } from 'vue-router'
     import { hasGlobalPermission } from '@/services/permissionService.js';
 
     export default {
-        // Реєстрація компонентів
         components: {
             LinkBtn,
             Link,
             Preloader,
             Modal,
         },
-        // Локальний стан компонента
         data() {
             return {
                 current_path: this.$route.path,
@@ -187,7 +164,6 @@ import { RouterLink, RouterView } from 'vue-router'
                 }
             };
         },
-        // Обчислювані властивості з Vuex
         computed: {
             ...mapGetters(['getAccessToken', 'getTheme', 'isAuthenticated', 'getMessages', 'getUserPermissions', 'getModals', 'getCurrentModal']),
             binaryTheme() {
@@ -206,19 +182,15 @@ import { RouterLink, RouterView } from 'vue-router'
                 return (n.countInfo || 0) + (n.countWarn || 0) + (n.countCritical || 0);
             }
         },
-        // Спостерігачі за змінами
         watch: {
-            // Слідкування за зміною токена доступу
             getAccessToken(newToken) {
                 this.updateAuth();
             },
-            // Слідкування за зміною маршруту
             '$route'(to, from) {
                 this.current_path = to.path;
                 this.updateAuth();
                 this.navOpened = false;
             },
-            // Слідкування за зміною ролей користувача
             getUserPermissions(newRoles) {
                 this.userRoles = newRoles;
             },
@@ -237,17 +209,14 @@ import { RouterLink, RouterView } from 'vue-router'
                 const oldClose = newModal.close;
 
                 newModal.confirm = function(...args) {
-                    console.log('deleting...');
                     deleteModal();
                     if (typeof oldConfirm === 'function') return oldConfirm.apply(this, args);
                 };
                 newModal.cancel = function(...args) {
-                    console.log('deleting...');
                     deleteModal();
                     if (typeof oldCancel === 'function') return oldCancel.apply(this, args);
                 };
                 newModal.close = function(...args) {
-                    console.log('deleting...');
                     deleteModal();
                     if (typeof oldClose === 'function') return oldClose.apply(this, args);
                 };
@@ -258,25 +227,20 @@ import { RouterLink, RouterView } from 'vue-router'
             }
         },
         methods: {
-            // Імпорт методів з Vuex
             ...mapActions(['setTheme', 'clearExpiredMessages', 'addSuccessMessage', 'addErrorMessage', 'removeModal']),
             
-            // Оновлення статусу авторизації
             updateAuth() {
                 this.authorized = this.isAuthenticated;
             },
-            // Керування прелоадером
             closePreloader() {
                 this.isLoading = false;
             },
             showPreloader() {
                 this.isLoading = true;
             },
-            // Перемикання навігаційного меню
             toggleNav() {
                 this.navOpened = !this.navOpened;
             },
-            // Перемикання теми оформлення
             toggleTheme() {
                 if (this.toggleThemePos <= -2)
                     this.toggleThemePos = 0;
@@ -285,14 +249,12 @@ import { RouterLink, RouterView } from 'vue-router'
 
                 this.updateThemeInfo();
             },
-            // Перевірка наявності ролі у користувача
             userHasRole(role) {
                 return this.userRoles.find(el => el == role) != undefined;
             },
             userHasPermission(permission) {
                 return hasGlobalPermission(permission);
             },
-            // Оновлення інформації про тему
             updateThemeInfo() {
                 var theme = 'light';
 
@@ -308,11 +270,9 @@ import { RouterLink, RouterView } from 'vue-router'
                 document.body.classList.add(theme);
                 this.setTheme(this.toggleThemePos == -1 ? 'dark' : this.toggleThemePos == -2 && window.matchMedia ? 'auto' : 'light');
             },
-            // Видалення повідомлення
             deleteMessage(i) {
                 store.state.messages = store.state.messages.filter((message, index) => index != i);
             },
-            // Оновлення токена доступу
             async refreshToken() {
                 const self = this;
                 const accessTokenExpiry = store.getters.getAccessTokenExpiry;
@@ -354,33 +314,27 @@ import { RouterLink, RouterView } from 'vue-router'
                 });
             }
         },
-        // Хук створення компонента
         created() {
             this.toggleThemePos = this.getTheme == 'dark' ? -1 : this.getTheme == 'auto' ? -2 : 0;
             this.updateAuth();
             this.updateThemeInfo();
         },
-        // Хук монтування компонента
         mounted() {
             const self = this;
 
-            // Відслідковування розміру екрану
             this.screenWidth = window.innerWidth;
             window.addEventListener('resize', () => {
                 self.screenWidth = window.innerWidth;
             });
 
-            // Ініціалізація ролей користувача
             this.userRoles = store.getters.getUserPermissions;
             
-            // Запуск періодичного оновлення токена
             this.refreshToken();
             setInterval(this.refreshToken, 600000); // 10 хвилин
 
             this.pullNotifications();
             setInterval(this.pullNotifications, 30000);
 
-            // Періодична очистка застарілих повідомлень
             setInterval(() => {
                 self.clearExpiredMessages();
             }, 200);       
@@ -388,21 +342,16 @@ import { RouterLink, RouterView } from 'vue-router'
     };
 </script>
 
-<!-- Імпорт основних стилів -->
 <style lang="scss" src="@/assets/scss/main.scss"></style>
 
-<!-- Локальні стилі компонента -->
 <style lang="scss">
-    /* Імпорт змінних та міксинів */
     @import '@/assets/scss/variables.scss';
     @import '@/assets/scss/mixins.scss';
 
-    /* Основний контейнер сторінки */
     main {
         width: 100vw;
         padding: 50px 10%;
 
-        /* Адаптивні відступи для різних розмірів екрану */
         @media (max-width: 1200px) {
             padding: 50px 5%;
         }
@@ -416,7 +365,6 @@ import { RouterLink, RouterView } from 'vue-router'
         }
     }
 
-    /* Шапка сайту */
     header {
         @include display-flex($justify-content: space-between);
         width: 100%;
@@ -425,21 +373,17 @@ import { RouterLink, RouterView } from 'vue-router'
         border-bottom-left-radius: 10px;
         border-bottom-right-radius: 10px;
 
-        /* Блок з логотипом */
         .logo {
             @include display-flex($justify-content: space-between);
 
-            /* Зображення логотипу */
             img {
                 height: 70px;
             }
 
-            /* Текстова частина логотипу */
             div.text {
                 @include display-flex($align-items: flex-start, $flex-direction: column);
                 margin-left: 15px;
 
-                /* Заголовок логотипу */
                 span.title {
                     font-size: 32px;
                     font-weight: 600;
@@ -447,7 +391,6 @@ import { RouterLink, RouterView } from 'vue-router'
                     font-family: $secondary-font;
                 }
 
-                /* Опис під логотипом */
                 span.description {
                     font-size: 14px;
                     font-weight: 400;
@@ -456,7 +399,6 @@ import { RouterLink, RouterView } from 'vue-router'
                 }
             }
 
-            /* Адаптивні стилі для логотипу */
             @media (max-width: 1300px) {
                 margin-left: -80px;
             }
@@ -494,13 +436,11 @@ import { RouterLink, RouterView } from 'vue-router'
             }
         }
 
-        /* Контейнер для посилань */
         div.links {
             @include display-flex($justify-content: space-between);
             width: 50%;
             max-width: 300px;
 
-            /* Адаптивні стилі для посилань */
             @media (max-width: 780px) {
                 justify-content: end;
                 width: min-content;
@@ -513,7 +453,6 @@ import { RouterLink, RouterView } from 'vue-router'
             }
         }
 
-        /* Кнопка переключення мобільного меню */
         .toggle {
             position: relative;
             width: 40px;
@@ -525,14 +464,12 @@ import { RouterLink, RouterView } from 'vue-router'
             padding: 5px;
             cursor: pointer;
 
-            /* Обгортка для смужок меню */
             .wrapper {
                 @include display-flex($justify-content: space-between, $flex-direction: column, $flex-wrap: nowrap);
                 transition: all 0.2s ease-in-out;
                 height: 100%;
                 width: 100%;
 
-                /* Смужки меню */
                 span {
                     display: block;
                     width: 100%;
@@ -542,7 +479,6 @@ import { RouterLink, RouterView } from 'vue-router'
                 }
             }
 
-            /* Стилі для відкритого стану меню */
             &.opened {
                 .wrapper {
                     transform: rotate(360deg);
@@ -560,7 +496,6 @@ import { RouterLink, RouterView } from 'vue-router'
             }
         }
 
-        /* Навігаційне меню */
         nav {
             position: absolute;
             @include display-flex($flex-direction: column, $justify-content: start);
@@ -598,7 +533,6 @@ import { RouterLink, RouterView } from 'vue-router'
                 margin-bottom: 20px;
             }
 
-            /* Заголовок навігаційного меню */
             > span.nav-title {
                 font-size: 2em;
                 font-weight: 700;
@@ -608,13 +542,11 @@ import { RouterLink, RouterView } from 'vue-router'
                 user-select: none;
             }
 
-            /* Клас для відкритого стану меню */
             &.opened {
                 left: 0;
             }
         }
 
-        /* Кнопка переключення теми */
         .toggle-theme {
             position: absolute;
             right: 50px;
@@ -627,7 +559,6 @@ import { RouterLink, RouterView } from 'vue-router'
             cursor: pointer;
             border-radius: 3px;
 
-            /* Контент кнопки теми */
             .content {
                 width: max-content;
                 transition: all 0.2s ease-in-out;
@@ -639,7 +570,6 @@ import { RouterLink, RouterView } from 'vue-router'
                 }
             }
 
-            /* Адаптивні стилі для кнопки теми */
             @media (max-width: 1120px) {
                 right: 20px;
             }
@@ -656,7 +586,6 @@ import { RouterLink, RouterView } from 'vue-router'
         }
     }
 
-    /* Затемнений фон при відкритому меню */
     .black-background {
         background-color: rgba(0, 0, 0, 0.432);
         width: 100vw;
@@ -669,7 +598,6 @@ import { RouterLink, RouterView } from 'vue-router'
         opacity: 0;
         transition: all 0.3s ease-in-out 0.0005s;
 
-        /* Клас для видимого стану */
         &.visible {
             opacity: 1;
             visibility: visible;
@@ -677,14 +605,12 @@ import { RouterLink, RouterView } from 'vue-router'
         }
     }
 
-    /* Контейнер для повідомлень */
     .messages {
         position: fixed;
         top: 120px;
         right: 50px;
         z-index: 100000000;
 
-        /* Стилі окремого повідомлення */
         .message {
             max-width: 330px;
             min-width: 200px;
@@ -700,25 +626,21 @@ import { RouterLink, RouterView } from 'vue-router'
                 margin-bottom: 10px;
             }
 
-            /* Стилі для успішного повідомлення */
             &.success {
                 background-color: #5fca996b;
                 border: 1px solid #a3cfbb;
             }
 
-            /* Стилі для повідомлення про помилку */
             &.error {
                 background-color: #c634415e;
                 border: 1px solid #f1aeb5;
             }
 
-            /* Обгортка повідомлення */
             .wrapper {  
                 position: relative;
                 width: 100%;
                 height: 100%;
 
-                /* Кнопка закриття повідомлення */
                 .close {
                     position: absolute;
                     right: -35px;
@@ -786,7 +708,6 @@ import { RouterLink, RouterView } from 'vue-router'
         }
     }
 
-    /* Підвал сайту */
     footer {
         position: relative;
         min-height: 300px;
@@ -803,7 +724,6 @@ import { RouterLink, RouterView } from 'vue-router'
             font-size: 14px;
         }
 
-        /* Колонки в підвалі */
         .cols {
             @include display-flex($justify-content: space-between, $align-items: flex-start);
             width: 100%;

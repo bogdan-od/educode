@@ -27,9 +27,6 @@ public class DockerContainer implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(DockerContainer.class);
 
-    /**
-     * Конструктор для создания нового контейнера
-     */
     public DockerContainer(DockerClient dockerClient, FileManagementUtil fileManagementUtil,
                            String lang, String langVersion, String code,
                            int memoryLimit, TaskType taskType) throws Exception {
@@ -37,23 +34,18 @@ public class DockerContainer implements AutoCloseable {
         this.fileManagementUtil = fileManagementUtil;
         this.containerInfo = dockerClient.createContainer(lang, langVersion, code, memoryLimit, taskType);
 
-        // Получаем или создаём разделяемые ресурсы через статический реестр
         this.containerResource = ResourceRegistry.getContainerResource(containerInfo.containerName(), dockerClient);
         this.tmpDirResource = ResourceRegistry.getTmpDirectoryResource(containerInfo.tmpDirPath(), fileManagementUtil);
 
         log.debug("Container created: {}", containerInfo.containerName());
     }
 
-    /**
-     * Конструктор для обёртки над существующим контейнером
-     */
     public DockerContainer(DockerClient dockerClient, FileManagementUtil fileManagementUtil,
                            ContainerInformation containerInfo) {
         this.dockerClient = dockerClient;
         this.fileManagementUtil = fileManagementUtil;
         this.containerInfo = containerInfo;
 
-        // Получаем разделяемые ресурсы (они уже должны существовать)
         this.containerResource = ResourceRegistry.getContainerResource(containerInfo.containerName(), dockerClient);
         this.tmpDirResource = ResourceRegistry.getTmpDirectoryResource(containerInfo.tmpDirPath(), fileManagementUtil);
 
@@ -86,9 +78,6 @@ public class DockerContainer implements AutoCloseable {
         return containerInfo != null ? containerInfo.tmpDirPath() : null;
     }
 
-    /**
-     * Для интерактивных задач - подготовка чекера
-     */
     public DockerContainer prepareChecker(CheckerDTO checkerDTO, int checkerMemoryLimit) throws Exception {
         ensureNotClosed();
         ContainerInformation checkerInfo = dockerClient.prepareChecker(
@@ -96,18 +85,13 @@ public class DockerContainer implements AutoCloseable {
                 checkerDTO.langVersion(),
                 checkerMemoryLimit,
                 checkerDTO.path(),
-                containerInfo.tmpDirPath()  // Та же tmpDir
+                containerInfo.tmpDirPath()
         );
         log.debug("Checker container prepared: {}", checkerInfo.containerName());
 
-        // Создаём новый DockerContainer для чекера
-        // Он автоматически получит +1 к tmpDirResource (та же папка) и создаст новый containerResource
         return new DockerContainer(dockerClient, fileManagementUtil, checkerInfo);
     }
 
-    /**
-     * Для получения результата интерактивных задач
-     */
     public InteractiveResult parseInteractiveResult() throws Exception {
         ensureNotClosed();
         Path resultPath = tmpDirResource.getTmpDirPath().resolve("result");
@@ -123,8 +107,6 @@ public class DockerContainer implements AutoCloseable {
             try {
                 log.trace("Releasing resources for container: {}", containerInfo.containerName());
 
-                // Освобождаем разделяемые ресурсы
-                // Каждый ресурс удалится только когда его refCount достигнет 0
                 if (containerResource != null) {
                     containerResource.release();
                 }
@@ -136,7 +118,6 @@ public class DockerContainer implements AutoCloseable {
                 log.trace("Resources released for container: {}", containerInfo.containerName());
             } catch (Exception e) {
                 log.error("Error releasing resources for container: {}", containerInfo.containerName(), e);
-                // Не перебрасываем исключение из close()
             }
         }
     }
@@ -147,7 +128,6 @@ public class DockerContainer implements AutoCloseable {
                     (containerInfo != null ? containerInfo.containerName() : "unknown"));
         }
 
-        // Дополнительная проверка на disposed ресурсы
         if (containerResource != null && containerResource.isDisposed()) {
             throw new IllegalStateException("Container resource is disposed: " + containerInfo.containerName());
         }

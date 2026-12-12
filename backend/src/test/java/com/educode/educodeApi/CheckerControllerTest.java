@@ -33,7 +33,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 public class CheckerControllerTest extends AbstractIntegrationTest {
 
-    // Мокируем зависимости CheckerService
     @MockBean
     private DockerClient dockerClient;
 
@@ -49,7 +48,7 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
 
     @BeforeEach
     public void setupChecker() {
-        checkerRepository.deleteAll(); // Чистим
+        checkerRepository.deleteAll();
         puzzleRepository.deleteAll();
 
         author = setupUser("author", PermissionType.CREATE_PUZZLES);
@@ -62,7 +61,6 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
                 "int main() { return 0; }".getBytes()
         );
 
-        // Мокируем успешную компиляцию по умолчанию
         try {
             when(dockerClient.compileAndSaveBinary(anyString(), anyString(), anyString(), anyString(), anyLong()))
                     .thenReturn("compiled_checker_filename_123");
@@ -73,13 +71,11 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
         }
     }
 
-    // --- Тесты для POST /api/checker/create ---
-
     @Test
     public void testCreateChecker_Success() throws Exception {
         loginUser(author);
 
-        // Устанавливаем лимит выше, чем размер файла
+        // Встановлюємо ліміт вище за розмір файлу
         checkerProperties.setBytesPerUserLimit(2048L);
 
         mvc.perform(MockMvcRequestBuilders.multipart("/api/checker/create")
@@ -103,7 +99,7 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
 
 //    @Test
 //    public void testCreateChecker_Fail_NoPermission() throws Exception {
-//        loginUser(otherUser); // У otherUser ЕСТЬ права CREATE_PUZZLES
+//        loginUser(otherUser); // У otherUser є права CREATE_PUZZLES
 //
 //        mvc.perform(MockMvcRequestBuilders.multipart("/api/checker/create")
 //                        .file(validFile)
@@ -116,7 +112,6 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
     public void testCreateChecker_Fail_CompileError() throws Exception {
         loginUser(author);
 
-        // Мокируем ошибку компиляции
         when(dockerClient.compileAndSaveBinary(anyString(), anyString(), anyString(), anyString(), anyLong()))
                 .thenThrow(new ContainerBuildingException("Compiler error output", 0));
 
@@ -132,7 +127,7 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
     public void testCreateChecker_Fail_StorageLimitExceeded() throws Exception {
         loginUser(author);
 
-        // Устанавливаем лимит (100) ниже, чем вернет mock (1024)
+        // Встановлюємо ліміт (100) нижчим, ніж повертає mock (1024)
         checkerProperties.setBytesPerUserLimit(100L);
 
         mvc.perform(MockMvcRequestBuilders.multipart("/api/checker/create")
@@ -143,14 +138,12 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.error", containsString("Ви вичерпали свій ліміт")));
     }
 
-    // --- Тесты для GET /api/checker/my ---
-
     @Test
     public void testGetMyCheckers_Success() throws Exception {
         loginUser(author);
         checkerRepository.save(new Checker(null, author, "file1", 100, "cpp", "Checker 1"));
         checkerRepository.save(new Checker(null, author, "file2", 100, "cpp", "Checker 2"));
-        // Чужой чекер
+        // Чужий checker
         checkerRepository.save(new Checker(null, otherUser, "file3", 100, "cpp", "Checker 3"));
 
 
@@ -158,8 +151,6 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));
     }
-
-    // --- Тесты для GET /api/checker/get/{id} ---
 
     @Test
     public void testGetChecker_Success_Owner() throws Exception {
@@ -174,14 +165,12 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
     @Test
     public void testGetChecker_Fail_NotOwner() throws Exception {
         Checker checker = checkerRepository.save(new Checker(null, author, "file1", 100, "cpp", "Checker 1"));
-        loginUser(otherUser); // Логинимся как другой пользователь
+        loginUser(otherUser);
 
         mvc.perform(get("/api/checker/get/{id}", checker.getId()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error", containsString("Ви не можете дивитись цей checker")));
     }
-
-    // --- Тесты для DELETE /api/checker/delete/{id} ---
 
     @Test
     public void testDeleteChecker_Success() throws Exception {
@@ -198,7 +187,7 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
     @Test
     public void testDeleteChecker_Fail_NotOwner() throws Exception {
         Checker checker = checkerRepository.save(new Checker(null, author, "file1", 100, "cpp", "Checker 1"));
-        loginUser(otherUser); // Логинимся как другой пользователь
+        loginUser(otherUser);
 
         mvc.perform(delete("/api/checker/delete/{id}", checker.getId()))
                 .andExpect(status().isForbidden())
@@ -210,10 +199,10 @@ public class CheckerControllerTest extends AbstractIntegrationTest {
         Checker checker = checkerRepository.save(new Checker(null, author, "file1", 100, "cpp", "Checker 1"));
         loginUser(author);
 
-        // Создаем задачу, которая использует этот чекер
         Puzzle puzzle = createPuzzle("Puzzle with checker", author, true);
         puzzle.setChecker(checker);
-        puzzleRepository.save(puzzle);
+        puzzleRepository.saveAndFlush(puzzle);
+        entityManager.clear();
 
         mvc.perform(delete("/api/checker/delete/{id}", checker.getId()))
                 .andExpect(status().isBadRequest())

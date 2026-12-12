@@ -70,7 +70,7 @@ const isLoading = ref(true);
 const loadGroups = async () => {
     isLoading.value = true;
     error.value = "";
-    apiClient.get("/group/get", {
+    apiClient.get("/group/list", {
         params: {
             page: page.value,
             limit: pageLimit.value,

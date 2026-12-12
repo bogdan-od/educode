@@ -39,6 +39,9 @@ public class CheckerEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void afterCommit(CheckerUpdateEvent event) {
+        if (event.getOldCompiledFilePath().equals(event.getCompiledFilePath())) {
+            return;
+        }
         try {
             fileManagementUtil.deleteDirectoryFiles(event.getOldCompiledFilePath());
             log.debug("Successfully deleted old checker path TransactionPhase.AFTER_COMMIT: {}", event.getOldCompiledFilePath());
@@ -49,6 +52,9 @@ public class CheckerEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)
     public void afterRollback(CheckerUpdateEvent event) {
+        if (event.getOldCompiledFilePath().equals(event.getCompiledFilePath())) {
+            return;
+        }
         try {
             fileManagementUtil.deleteDirectoryFiles(event.getCompiledFilePath());
             log.debug("Successfully deleted checker path TransactionPhase.AFTER_ROLLBACK: {}", event.getCompiledFilePath());

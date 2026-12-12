@@ -58,7 +58,7 @@ const createNode = async () => {
     try {
         const response = await apiClient.post('/node/create', { ...values });
         store.dispatch('addSuccessMessage', 'Вузол успішно створено');
-        // Очищаем кэш разрешений для родителя, т.к. мы могли получить к нему доступ
+        // Очищаємо кеш дозволів для батьківського вузла, бо ми могли отримати до нього доступ
         if(values.parentId) {
             const parentNode = await apiClient.get(`/node/${values.parentId}`);
             clearPermissionCache(parentNode.data.treeNodeId);
@@ -93,7 +93,6 @@ onMounted(async () => {
         values.parentId = Number(parentIdFromQuery);
     }
 
-    // Проверка прав
     let canCreate = false;
     if (values.parentId) {
         const parentNode = await apiClient.get(`/node/${values.parentId}`);

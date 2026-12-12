@@ -26,11 +26,9 @@ public class NotificationControllerTest extends AbstractIntegrationTest {
 
     @BeforeEach
     public void setupNotifications() {
-        notificationRepository.deleteAll(); // Очищаем репо
+        notificationRepository.deleteAll();
         testUser = setupUser("notifyUser");
     }
-
-    // --- Тесты для GET /api/notifications/pull ---
 
     @Test
     public void testPullCount_Unauthenticated() throws Exception {
@@ -42,12 +40,11 @@ public class NotificationControllerTest extends AbstractIntegrationTest {
     public void testPullCount_Success_Authenticated() throws Exception {
         loginUser(testUser);
 
-        // Создаем уведомления
         notificationRepository.save(new Notification(testUser, "Info 1", "...", NotificationLevel.INFO));
         notificationRepository.save(new Notification(testUser, "Info 2", "...", NotificationLevel.INFO));
         notificationRepository.save(new Notification(testUser, "Warn 1", "...", NotificationLevel.WARN));
         notificationRepository.save(new Notification(testUser, "Crit 1", "...", NotificationLevel.CRITICAL));
-        // Одно прочитанное
+        // Одне прочитане
         Notification seen = new Notification(testUser, "Seen", "...", NotificationLevel.INFO);
         seen.setSeen(true);
         notificationRepository.save(seen);
@@ -70,8 +67,6 @@ public class NotificationControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.countCritical", is(0)));
     }
 
-    // --- Тесты для GET /api/notifications/get ---
-
     @Test
     public void testGetAll_Unauthenticated() throws Exception {
         mvc.perform(get("/api/notifications/get"))
@@ -92,11 +87,11 @@ public class NotificationControllerTest extends AbstractIntegrationTest {
                         .param("limit", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.notifications", hasSize(2)))
-                .andExpect(jsonPath("$.notifications[0].title", is(n2.getTitle()))) // Сортировка по DESC
+                .andExpect(jsonPath("$.notifications[0].title", is(n2.getTitle()))) // Сортування за DESC
                 .andExpect(jsonPath("$.notifications[1].title", is(n1.getTitle())))
                 .andExpect(jsonPath("$.hasNextPage", is(false)));
 
-        // Главная проверка: уведомления должны стать прочитанными
+        // Головна перевірка: сповіщення мають стати прочитаними
         assertEquals(0, notificationRepository.countUnreadInfo(testUser) + notificationRepository.countUnreadWarn(testUser));
         assertTrue(notificationRepository.findById(n1.getId()).get().getSeen());
         assertTrue(notificationRepository.findById(n2.getId()).get().getSeen());
@@ -112,24 +107,20 @@ public class NotificationControllerTest extends AbstractIntegrationTest {
 
         assertEquals(25, notificationRepository.countUnreadInfo(testUser));
 
-        // Запрашиваем первую страницу (limit=20 - по умолчанию)
         mvc.perform(get("/api/notifications/get")
                         .param("page", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.notifications", hasSize(20)))
                 .andExpect(jsonPath("$.hasNextPage", is(true)));
 
-        // Проверяем, что первые 20 отмечены как прочитанные
         assertEquals(5, notificationRepository.countUnreadInfo(testUser));
 
-        // Запрашиваем вторую страницу
         mvc.perform(get("/api/notifications/get")
                         .param("page", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.notifications", hasSize(5)))
                 .andExpect(jsonPath("$.hasNextPage", is(false)));
 
-        // Проверяем, что все отмечены как прочитанные
         assertEquals(0, notificationRepository.countUnreadInfo(testUser));
     }
 

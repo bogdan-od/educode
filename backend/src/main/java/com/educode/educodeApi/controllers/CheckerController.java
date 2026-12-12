@@ -234,8 +234,12 @@ public class CheckerController {
             ));
         }
 
-        Path compiledFilePath = checkerService.validateChecker(authUser, checkerUpdateDTO, file, checker);
-        checkerService.updateChecker(checker, checkerUpdateDTO, compiledFilePath);
+        if (file == null) {
+            checkerService.renameChecker(id, checkerUpdateDTO);
+        } else {
+            Path compiledFilePath = checkerService.validateChecker(authUser, checkerUpdateDTO, file, checker);
+            checkerService.updateChecker(checker, checkerUpdateDTO, compiledFilePath);
+        }
 
         return ResponseEntity.ok(Map.of("success", "Checker успішно змінено"));
     }

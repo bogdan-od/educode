@@ -1,14 +1,11 @@
-# Використовуємо базовий образ PHP 8.2 з Alpine Linux
 FROM php:8.2-cli-alpine
 
-# Встановлюємо робочу директорію
+RUN apk add --no-cache coreutils
+
 WORKDIR /app
 
-# Копіюємо скрипт entrypoint.sh в робочу директорію
-COPY entrypoint.sh /app/entrypoint.sh
+COPY entrypoint.sh /scripts/entrypoint.sh
 
-# Створюємо файл конфігурації з версією PHP
-RUN echo "php 8.2" > config.txt
+RUN echo "php 8.2" > /scripts/language.conf && chmod 0555 /scripts/entrypoint.sh
 
-# Встановлюємо точку входу для контейнера
 ENTRYPOINT ["sh", "-c"]

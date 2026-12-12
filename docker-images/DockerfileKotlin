@@ -1,14 +1,13 @@
-# Використовуємо образ JDK
 FROM openjdk:19-jdk-alpine
 
-# Встановлюємо робочу директорію
+RUN apk add --no-cache coreutils
+
 WORKDIR /app
 
-COPY entrypoint.sh /app/entrypoint.sh
+COPY entrypoint.sh /scripts/entrypoint.sh
 
-RUN echo "kotlin 2.0.21" > config.txt
+RUN echo "kotlin 2.0.21" > /scripts/language.conf && chmod 0555 /scripts/entrypoint.sh
 
-# Встановлюємо curl та Kotlin
 RUN apk update && \
     apk add --no-cache bash curl && \
     curl -Lo kotlin-compiler.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip && \
@@ -16,7 +15,6 @@ RUN apk update && \
     unzip kotlin-compiler.zip -d /opt/kotlin && \
     rm kotlin-compiler.zip
 
-# Вказуємо шлях до компілятора Kotlin
 ENV PATH="/opt/kotlin/kotlinc/bin:$PATH"
 
 ENTRYPOINT ["sh", "-c"]

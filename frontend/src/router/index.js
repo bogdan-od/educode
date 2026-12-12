@@ -1,11 +1,9 @@
-// Імпортуємо необхідні функції з vue-router та сховище
 import { createRouter, createWebHistory } from 'vue-router';
 import store from '@/store';
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    // Головна сторінка
     {
       path: '/',
       name: 'Home',
@@ -14,7 +12,6 @@ const router = createRouter({
         title: 'Головна сторінка - Educode',
       }
     },
-    // Сторінка "Про нас"
     {
       path: '/about',
       name: 'About',
@@ -23,25 +20,22 @@ const router = createRouter({
         title: 'Про нас - Educode',
       }
     },
-    // Сторінка входу
     {
       path: '/login',
       name: 'Login',
       component: () => import('@/views/Login.vue'),
       meta: {
-        title: 'Увійти у аккаунт на Educode',
+        title: 'Увійти у акаунт на Educode',
       }
     },
-    // Сторінка реєстрації
     {
       path: '/register',
       name: 'Register',
       component: () => import('@/views/Register.vue'),
       meta: {
-        title: 'Створити аккаунт на Educode',
+        title: 'Створити акаунт на Educode',
       }
     },
-    // Сторінка зі списком задач
     {
       path: '/puzzles/:page?', // Використовуємо динамічний параметр page, він не обов'язковий, тому ставимо знак питання
       name: 'Puzzles',
@@ -50,16 +44,14 @@ const router = createRouter({
         title: 'Задачі на Educode',
       }
     },
-    // Сторінка окремої задачі
     {
-      path: '/puzzle/:id', // Використовуємо динамічний параметр id
+      path: '/puzzle/:id',
       name: 'Puzzle',
       component: () => import('@/views/Puzzle.vue'),
       meta: {
         title: 'Перегляд задачі на Educode',
       }
     },
-    // Сторінка профілю користувача
     {
       path: '/user/:login?', // Використовуємо динамічний параметр login, він не обов'язковий, тому ставимо знак питання
       name: 'User',
@@ -68,7 +60,6 @@ const router = createRouter({
         title: 'Профіль користувача - Educode',
       }
     },
-    // Таблиця лідерів
     {
       path: '/leaderboard',
       name: 'Leaderboard',
@@ -77,7 +68,6 @@ const router = createRouter({
         title: 'Таблиця лідерів - Educode',
       }
     },
-    // Сторінка додавання нової задачі
     {
       path: '/add/puzzle',
       name: 'AddPuzzle',
@@ -217,7 +207,7 @@ const router = createRouter({
       component: () => import('@/views/NodeBrowser.vue'),
       props: true,
       meta: {
-        title: "Узли - Educode",
+        title: "Вузли - Educode",
       },
     },
     {
@@ -318,7 +308,6 @@ const router = createRouter({
         title: "Мої запрошення"
       }
     },
-    // Сторінка 404 (не знайдено)
     {
       path: '/:pathMatch(.*)*',
       name: 'NotFound',
@@ -330,16 +319,12 @@ const router = createRouter({
   ],
 });
 
-
-// Перехоплювач навігації для перевірки прав доступу та встановлення заголовку сторінки
 router.beforeEach((to, from, next) => {
-  // Перевіряємо чи потрібна авторизація та відповідна роль для доступу до сторінки
   if ((to.meta.requireAuth && !store.state.accessToken) || (to.meta.requireRole && !store.getters.getUserPermissions.find(el => el == to.meta.requireRole))) {
     next('/login');
   } else {
     next();
   }
-  // Встановлюємо заголовок сторінки
   document.title = to.meta.title || 'Educode';
   next();
 });

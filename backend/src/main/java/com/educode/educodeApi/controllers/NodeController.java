@@ -27,10 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Контроллер для Node - только специфичные для Node операции
- * Общая логика (участники, задачи, иерархия) вынесена в TreeNodeController
- */
 @RestController
 @RequestMapping("/api/node")
 public class NodeController {
@@ -61,9 +57,6 @@ public class NodeController {
         this.roleService = roleService;
     }
 
-    /**
-     * Создать новый Node
-     */
     @PostMapping("/create")
     public ResponseEntity<Map<String, Object>> createNode(@RequestBody @Valid NodeCreateDTO nodeCreateDTO) {
         User authUser = userService.getAuthUserElseThrow();
@@ -83,23 +76,18 @@ public class NodeController {
             parentTreeNode = parentNode.getTreeNode();
         }
 
-        // Проверяем право на создание узлов
         if (parentTreeNode == null) {
-            // Создание корневого узла - проверяем глобальное право
             if (!authUser.hasPermission(PermissionType.CREATE_NODES)) {
-                throw new ForbiddenError("Вам не дозволено створювати корневі вузли");
+                throw new ForbiddenError("Вам не дозволено створювати кореневі вузли");
             }
         } else {
-            // Создание дочернего узла - проверяем право в родителе
             if (!treeNodeService.hasPermission(parentTreeNode, authUser, PermissionType.CREATE_NODES)) {
                 throw new ForbiddenError("Вам не дозволено створювати тут вузли");
             }
         }
 
-        // Создаем Node с TreeNode
         Node node = nodeService.createNode(nodeCreateDTO.title(), nodeCreateDTO.description(), parentTreeNode);
 
-        // Добавляем создателя как владельца
         TreeNodeMember member = memberService.addMember(
                 authUser,
                 node.getTreeNode(),
@@ -117,9 +105,6 @@ public class NodeController {
         ));
     }
 
-    /**
-     * Обновить Node
-     */
     @PutMapping("/{id}")
     public ResponseEntity<Map<String, Object>> updateNode(
             @PathVariable Long id,
@@ -150,13 +135,14 @@ public class NodeController {
             newParentTreeNode = newParentNode.getTreeNode();
         }
 
-        // Проверка прав на редактирование
         if (!treeNodeService.hasPermission(currentTreeNode, authUser, PermissionType.EDIT_NODES)) {
             throw new ForbiddenError("Вам не дозволено редагувати цей вузол");
         }
 
-        // Если меняем родителя - проверяем права на перемещение
-        if (!Objects.equals(currentTreeNode.getParent(), newParentTreeNode)) {
+        boolean changeParent = nodeUpdateDTO.parentSpecified()
+                && !Objects.equals(currentTreeNode.getParentId(),
+                        newParentTreeNode == null ? null : newParentTreeNode.getId());
+        if (changeParent) {
             log.debug("Parent change detected for node id={}. Old: {}, New: {}",
                     id, currentTreeNode.getParentId(), nodeUpdateDTO.parentId());
             if (!treeNodeService.hasPermission(currentTreeNode, authUser, PermissionType.MOVE_NODES)) {
@@ -167,15 +153,9 @@ public class NodeController {
                     !treeNodeService.hasPermission(newParentTreeNode, authUser, PermissionType.CREATE_NODES)) {
                 throw new ForbiddenError("Вам не дозволено додавати вузли до цільового батька");
             }
-
-            // Перемещаем узел
-            nodeService.moveNode(node, newParentTreeNode);
         }
 
-        // Обновляем Node
-        node.setTitle(nodeUpdateDTO.title());
-        node.setDescription(nodeUpdateDTO.description());
-        nodeService.update(node);
+        nodeService.updateNode(id, nodeUpdateDTO, changeParent, newParentTreeNode);
 
         return ResponseEntity.ok(Map.of(
                 "message", "Вузол успішно оновлено",
@@ -183,9 +163,6 @@ public class NodeController {
         ));
     }
 
-    /**
-     * Удалить Node
-     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> deleteNode(@PathVariable Long id) {
         User authUser = userService.getAuthUserElseThrow();
@@ -198,26 +175,21 @@ public class NodeController {
 
         TreeNode treeNode = node.getTreeNode();
 
-        // Проверяем наличие дочерних элементов
         if (treeNodeService.hasChildren(treeNode)) {
             throw new BadRequestError("Неможливо видалити вузол, що містить дочірні елементи");
         }
 
-        // Проверяем право на удаление
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.DELETE_NODES)) {
             throw new ForbiddenError("Вам не дозволено видаляти цей вузол");
         }
 
-        nodeService.delete(node); // TreeNode удалится автоматически через cascade
+        nodeService.delete(node); // TreeNode видаляється автоматично через cascade
 
         return ResponseEntity.ok(Map.of(
                 "message", "Вузол успішно видалено"
         ));
     }
 
-    /**
-     * Получить Node по ID
-     */
     @GetMapping("/{id}")
     public ResponseEntity<NodeViewDTO> getNode(@PathVariable Long id) {
         log.debug("Request to get node id={}", id);
@@ -242,9 +214,6 @@ public class NodeController {
         return ResponseEntity.ok(nodeMapper.toViewDTO(node));
     }
 
-    /**
-     * Получить список всех Node
-     */
     @GetMapping("/list")
     public ResponseEntity<AllNodeViewDTO> getNodeList(
             @RequestParam(defaultValue = "1") Integer page,
@@ -262,13 +231,9 @@ public class NodeController {
         return ResponseEntity.ok(new AllNodeViewDTO(nodeViewDTOS, nodeViewDTOS.hasNext()));
     }
 
-    /**
-     * Получить корневые узлы (без родителя)
-     */
     @GetMapping("/roots")
     public ResponseEntity<Map<String, Object>> getRootNodes() {
         log.debug("Request to get root nodes.");
-        // Находим все Node, у которых TreeNode.parent == null
         List<Node> rootNodes = nodeService.findAllByTreeNode_ParentIsNull(Set.of(NodeInclude.TREE_NODE));
 
         return ResponseEntity.ok(Map.of(

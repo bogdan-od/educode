@@ -6,16 +6,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public class PuzzleDataCreateDTO {
-    // Вхідні дані для тестування
     @NotNull
     @Size(max = 200, message = "Вхідні дані повинні містити максимум 200 символів")
     private String input;
 
-    // Очікувані вихідні дані для перевірки правильності рішення
     @Size(max = 200, message = "Вихідні дані повинні містити максимум 200 символів")
     private String output;
 
-    // Кількість балів за правильне рішення тесту
     @NotNull
     @DecimalMin(value = "0", inclusive = true, message = "Кількість балів повинна бути не менше 0")
     @DecimalMax(value = "10", inclusive = true, message = "Кількість балів повинна бути максимум 10 балів")

@@ -1,7 +1,6 @@
 <template>
     <h1>Створення checker'а</h1>
     <form @submit.prevent="createChecker" class="main-form">
-        <!-- Checker name input field -->
         <div class="form-group">
             <div><i class="fa-solid fa-signature"></i></div>
             <input type="text" v-model="values.name" name="name" id="name" placeholder="Назва checker'а" required>
@@ -9,7 +8,6 @@
             <p class="hint error">{{ errors.name }}</p>
         </div>
 
-        <!-- Programming language selection for compilation -->
         <div class="form-group">
             <div><i class="fa-solid fa-code"></i></div>
             <select v-model="values.languageId" name="languageId" id="languageId" required>
@@ -20,20 +18,17 @@
             <p class="hint error">{{ errors.languageId }}</p>
         </div>
 
-        <!-- File upload for checker source code -->
         <div class="form-group-custom">
             <p class="label">Файл з кодом checker'а</p>
             <FileUploader v-model="values.file" placeholder="Виберіть файл з кодом" button-text="Завантажити" :multiple="false" :show-previews="true"/>
             <p class="hint error">{{ errors.file }}</p>
         </div>
 
-        <!-- Informational component about checker requirements and constraints -->
         <div class="form-group-custom">
             <CheckerCreateNote/>
         </div>
 
         <br>
-        <!-- Form submission button -->
         <LinkBtn role="btn" type="submit" img="waves1.svg" bold="true" anim="go" :disabled="!form_valid || loading">
             <i class="fa-regular fa-square-plus"></i> {{ loading ? 'Створення...' : 'Створити' }}
         </LinkBtn>
@@ -84,21 +79,18 @@ import { loadJsonStaticResource } from '@/services/resourceService.js'
 const store = useStore()
 const router = useRouter()
 
-// Form data for checker creation
 const values = reactive({
     name: '',
     languageId: '',
     file: null
 })
 
-// Validation errors corresponding to form fields
 const errors = reactive({
     name: '',
     languageId: '',
     file: ''
 })
 
-// Modal dialog state for displaying validation or error messages
 const modalInfo = reactive({
     title: '',
     text: '',
@@ -110,10 +102,8 @@ const modalInfo = reactive({
 const form_valid = ref(false)
 const loading = ref(false)
 
-// Available programming languages for checker compilation
 const checkerLanguages = computed(() => store.getters.checkerLanguages || [])
 
-// Sends checker file to backend for compilation and creates checker resource
 const createChecker = async () => {
     if (!form_valid.value || loading.value) return
 
@@ -144,9 +134,7 @@ const createChecker = async () => {
     }
 }
 
-// Handles API errors and populates corresponding error messages in the form
 const handleError = (error) => {
-    // Clear previous errors
     Object.keys(errors).forEach(key => {
         errors[key] = ''
     })
@@ -155,7 +143,6 @@ const handleError = (error) => {
         const errorData = error.response.data
         
         if (errorData.code === 'VALIDATION_ERROR' && errorData.details && errorData.details.fields) {
-            // Populate field-specific validation errors
             const fields = errorData.details.fields
             
             Object.keys(fields).forEach(fieldName => {
@@ -164,7 +151,6 @@ const handleError = (error) => {
                 }
             })
         } else {
-            // Display generic error in modal
             modalInfo.title = "Помилка"
             modalInfo.text = errorData.error || 'Сталася помилка при створенні checker\'а'
             modalInfo.type = "error"
@@ -178,7 +164,6 @@ const handleError = (error) => {
     console.error("Error in request: ", error)
 }
 
-// Validates form fields and updates form_valid flag accordingly
 const validateForm = () => {
     form_valid.value = true
     
@@ -204,12 +189,10 @@ const validateForm = () => {
     }
 }
 
-// Re-validate on every reactive value change
 watch(values, () => {
     validateForm()
 }, { deep: true })
 
-// Load available programming languages on component mount
 onMounted(async () => {
     await loadJsonStaticResource("checkerLanguages")
     validateForm()

@@ -17,7 +17,6 @@ public class Notification {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // Час створення повідомлення
     @Column(nullable = false, columnDefinition = "TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6)")
     private LocalDateTime createdAt;
 
@@ -32,9 +31,6 @@ public class Notification {
     @Column(columnDefinition = "TINYINT NOT NULL DEFAULT 0", nullable = false)
     private NotificationLevel notificationLevel;
 
-    /**
-     * Метод, що автоматично встановлює час створення повідомлення перед збереженням у базу даних.
-     */
     @PrePersist
     public void prePersist() {
         this.createdAt = LocalDateTime.now();

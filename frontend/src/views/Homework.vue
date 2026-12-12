@@ -1,7 +1,6 @@
 <template>
     <div v-if="loading"><Preloader/></div>
     <div v-if="!loading && homework" class="homework-page">
-        <!-- BREADCRUMBS -->
         <BreadcrumbNavigation 
             :homeRoute="{ name: `До групи '${homework.groupTitle}'`, to: `/group/${homework.groupId}` }" 
             :crumbs="[{ name: homework.title }]"
@@ -55,7 +54,6 @@
                         />
                     </p>
                  </div>
-                 <!-- PAGINATION -->
                  <button v-if="hasNextPage" @click="loadMoreSubmissions" class="load-more-btn">
                     Завантажити ще
                 </button>
@@ -70,7 +68,7 @@ import { useRoute, useRouter } from 'vue-router';
 import apiClient from '@/axios';
 import Preloader from '@/components/Preloader.vue';
 import LinkBtn from '@/components/LinkBtn.vue';
-import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue'; // IMPORT BREADCRUMBS
+import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue';
 import { handleApiError } from '@/services/errorHandler.js';
 import { hasPermission } from '@/services/permissionService.js';
 import MonacoCodeViewer from '../components/MonacoCodeViewer.vue';
@@ -83,12 +81,10 @@ const homework = ref(null);
 const loading = ref(true);
 const submissionsLoading = ref(false);
 
-// --- PAGINATION STATE ---
 const submissions = ref([]);
 const currentPage = ref(1);
 const hasNextPage = ref(false);
 const totalSubmissions = ref(0);
-// --- END PAGINATION ---
 
 const canEdit = ref(false);
 const canViewSubmissions = ref(false);
@@ -118,20 +114,19 @@ const fetchHomework = async () => {
         }
     } catch (error) {
         handleApiError(error);
-        router.push('/my-homework'); // Assuming this is a valid route
+        router.push('/my-homework');
     } finally {
         loading.value = false;
     }
 };
 
-// --- UPDATED FOR PAGINATION ---
 const fetchSubmissions = async (page = 1) => {
     submissionsLoading.value = true;
     try {
         const response = await apiClient.get(`/homework/${homeworkId.value}/submissions`, {
             params: {
                 page: page,
-                limit: 10 // Page size
+                limit: 10
             }
         });
         if (page === 1) {
@@ -139,7 +134,7 @@ const fetchSubmissions = async (page = 1) => {
         } else {
             submissions.value.push(...response.data.content);
         }
-        hasNextPage.value = response.data.hasNextPage; // Assuming 'hasNextPage'
+        hasNextPage.value = response.data.hasNextPage;
         totalSubmissions.value = response.data.totalElements;
         currentPage.value = page;
     } catch (error) {
@@ -154,7 +149,6 @@ const loadMoreSubmissions = () => {
         fetchSubmissions(currentPage.value + 1);
     }
 };
-// --- END PAGINATION ---
 
 onMounted(async () => {
     await loadProgrammingLanguages();

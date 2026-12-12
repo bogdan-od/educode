@@ -16,29 +16,14 @@ import java.util.Collection;
 @Repository
 public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, Long> {
 
-    /**
-     * Проверяет, является ли пользователь участником узла
-     */
     boolean existsByUserAndTreeNode(User user, TreeNode treeNode);
 
-    /**
-     * Находит связь пользователя с узлом
-     */
     TreeNodeMember findByUserAndTreeNode(User user, TreeNode treeNode);
 
-    /**
-     * Получает всех участников узла
-     */
     Page<TreeNodeMember> findByTreeNode(TreeNode treeNode, Pageable pageable);
 
-    /**
-     * Получает все узлы пользователя
-     */
     Page<TreeNodeMember> findByUser(User user, Pageable pageable);
 
-    /**
-     * Подсчитывает участников с определенной ролью в узле
-     */
     @Query("SELECT COUNT(m) FROM TreeNodeMember m " +
             "JOIN m.roles r " +
             "WHERE m.treeNode.id = :treeNodeId " +
@@ -46,9 +31,6 @@ public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, 
     long countMembersWithRole(@Param("treeNodeId") Long treeNodeId,
                               @Param("roleType") String roleType);
 
-    /**
-     * Подсчитывает участников с определенным разрешением в узле
-     */
     @Query("SELECT COUNT(m) FROM TreeNodeMember m " +
             "JOIN m.roles r " +
             "WHERE m.treeNode.id = :treeNodeId " +
@@ -56,9 +38,6 @@ public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, 
     long countMembersWithPermission(@Param("treeNodeId") Long treeNodeId,
                                     @Param("permissionType") PermissionType permissionType);
 
-    /**
-     * Подсчитывает участников с любым из указанных разрешений
-     */
     @Query("SELECT COUNT(DISTINCT m) FROM TreeNodeMember m " +
             "JOIN m.roles r " +
             "JOIN r.permissions p " +
@@ -67,9 +46,6 @@ public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, 
     long countMembersWithAnyPermission(@Param("treeNodeId") Long treeNodeId,
                                        @Param("permissionTypes") Collection<PermissionType> permissionTypes);
 
-    /**
-     * Получает участников узла с определенной ролью
-     */
     @Query("SELECT m FROM TreeNodeMember m " +
             "JOIN m.roles r " +
             "WHERE m.treeNode = :treeNode " +
@@ -78,9 +54,6 @@ public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, 
                                                @Param("roleType") String roleType,
                                                Pageable pageable);
 
-    /**
-     * Получает участников узла с определенным разрешением
-     */
     @Query("SELECT m FROM TreeNodeMember m " +
             "JOIN m.roles r " +
             "WHERE m.treeNode = :treeNode " +
@@ -89,9 +62,6 @@ public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, 
                                                      @Param("permissionType") PermissionType permissionType,
                                                      Pageable pageable);
 
-    /**
-     * Получает узлы пользователя с определенной ролью
-     */
     @Query("SELECT m FROM TreeNodeMember m " +
             "JOIN m.roles r " +
             "WHERE m.user = :user " +
@@ -100,9 +70,6 @@ public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, 
                                            @Param("roleType") String roleType,
                                            Pageable pageable);
 
-    /**
-     * Получает узлы пользователя с определенным разрешением
-     */
     @Query("SELECT m FROM TreeNodeMember m " +
             "JOIN m.roles r " +
             "WHERE m.user = :user " +
@@ -111,19 +78,10 @@ public interface TreeNodeMemberRepository extends JpaRepository<TreeNodeMember, 
                                                  @Param("permissionType") PermissionType permissionType,
                                                  Pageable pageable);
 
-    /**
-     * Удаляет пользователя из всех узлов
-     */
     void deleteByUser(User user);
 
-    /**
-     * Удаляет всех участников из узла
-     */
     void deleteByTreeNode(TreeNode treeNode);
 
-    /**
-     * Получает участников только данного узла (не наследованных из родительских)
-     */
     @Query("SELECT m FROM TreeNodeMember m WHERE m.treeNode.id = :treeNodeId")
     Page<TreeNodeMember> findDirectMembers(@Param("treeNodeId") Long treeNodeId, Pageable pageable);
 }

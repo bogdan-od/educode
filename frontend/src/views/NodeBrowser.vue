@@ -78,7 +78,6 @@ const checkPermissions = async () => {
         canCreateNode.value = await hasPermission(currentTreeNodeId.value, 'CREATE_NODES');
         canCreateGroup.value = await hasPermission(currentTreeNodeId.value, 'CREATE_GROUPS');
     } else {
-        // We are at root, check global permissions
         canCreateNode.value = hasGlobalPermission('CREATE_NODES');
         canCreateGroup.value = hasGlobalPermission('CREATE_GROUPS');
     }
@@ -140,11 +139,10 @@ const goTo = (nodeId) => {
 const loadDataForRoute = async (nodeId) => {
     if (nodeId) {
         try {
-            // Загружаем сам узел, чтобы получить его treeNodeId
+            // Завантажуємо сам вузол, щоб отримати його treeNodeId
             const res = await apiClient.get(`/node/${nodeId}`);
             const nodeData = res.data; // This is NodeViewDTO: { id, title, description, parentId, treeNodeId }
             
-            // Загружаем предков для breadcrumbs
             const pathRes = await apiClient.get(`/tree-node/${nodeData.treeNodeId}/path`);
             // path returns: { nodeId, treeNodeId, title }
             history.value = pathRes.data.map(tn => ({

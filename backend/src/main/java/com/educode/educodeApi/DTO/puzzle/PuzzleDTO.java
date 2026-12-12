@@ -7,28 +7,19 @@ import jakarta.persistence.Convert;
 
 import java.util.*;
 
-/**
- * DTO клас для передачі даних про задачу
- */
 public class PuzzleDTO {
     Long id;
 
-    // Назва задачі
     private String title;
 
-    // Опис завдання задачі
     private String description;
 
-    // Основний контент задачі (умова)
     private String content;
 
-    // Часове обмеження на виконання задачі
     private Float timeLimit;
 
-    // Максимальна кількість балів за розв'язання
     private Float score;
 
-    // Набір тестових даних для перевірки розв'язку
     private List<PuzzleDataDTO> puzzleData;
 
     private String author;
@@ -39,29 +30,14 @@ public class PuzzleDTO {
 
     private Long checkerId;
 
-    // Тип задачі
     @Convert(converter = TaskTypeConverter.class)
     private TaskType taskType = TaskType.NON_INTERACTIVE;
 
     private Boolean visible;
 
-    /**
-      * Конструктор за замовчуванням для створення порожнього об'єкту PuzzleDTO
-      */
     public PuzzleDTO() {
     }
 
-    /**
-      * Конструктор для створення об'єкту PuzzleDTO з усіма необхідними полями
-      * @param id Унікальний ідентифікатор головоломки
-      * @param title Назва головоломки
-      * @param description Опис головоломки
-      * @param content Зміст головоломки
-      * @param timeLimit Обмеження часу на вирішення
-      * @param score Максимальний бал за вирішення
-      * @param puzzleData Набір тестових даних для задачі
-      * @param author Автор головоломки
-      */
     public PuzzleDTO(Long id, String title, String description, String content, Float timeLimit, Float score, List<PuzzleDataDTO> puzzleData, String author, TaskType taskType, List<DecisionDTO> decisions, Boolean enabled, Long checkerId, Boolean visible) {
         this.id = id;
         this.title = title;
@@ -78,19 +54,13 @@ public class PuzzleDTO {
         this.visible = visible;
     }
 
-    //    /**
-//      * Конструктор для створення DTO з існуючої моделі Puzzle
-//      * @param puzzle Об'єкт задачі для конвертації
-//      */
 //    public PuzzleDTO(Puzzle puzzle) {
-//        // Копіювання основних полів з моделі
 //        this.id = puzzle.getId();
 //        this.title = puzzle.getTitle();
 //        this.description = puzzle.getDescription();
 //        this.content = puzzle.getContent();
 //        this.timeLimit = puzzle.getTimeLimit();
 //        this.score = puzzle.getScore();
-//        // Обробка та обмеження тестових даних
 //        this.puzzleData = puzzle.getPuzzleData().stream().filter(o -> o.getScore() == 0).sorted(Comparator.comparing(PuzzleData::getId)).map(puzzleData -> {
 //            PuzzleData newPuzzleData = new PuzzleData();
 //            newPuzzleData.setInput(puzzleData.getInput());
@@ -101,13 +71,7 @@ public class PuzzleDTO {
 //        this.author = puzzle.getUser().getLogin();
 //    }
 //
-//    /**
-//      * Конструктор для створення спрощеної версії DTO з моделі Puzzle, наприклад для відображення в списку задач
-//      * @param puzzle Об'єкт задачі для конвертації
-//      * @param notFull Прапорець для створення неповної версії DTO
-//      */
 //    public PuzzleDTO(Puzzle puzzle, boolean notFull) {
-//        // Копіювання тільки основних полів для спрощеної версії
 //        this.id = puzzle.getId();
 //        this.title = puzzle.getTitle();
 //        this.description = puzzle.getDescription();

@@ -4,7 +4,9 @@ import com.educode.educodeApi.models.Puzzle;
 import com.educode.educodeApi.models.TreeNode;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -14,23 +16,16 @@ import java.util.Optional;
 
 @Repository
 public interface TreeNodeRepository extends JpaRepository<TreeNode, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from TreeNode t where t.id = :id")
+    Optional<TreeNode> lockById(@Param("id") Long id);
 
-    /**
-     * Находит все корневые узлы (без родителя)
-     */
     List<TreeNode> findAllByParentIsNull();
 
-    /**
-     * Находит все дочерние узлы
-     */
     List<TreeNode> findAllByParent(TreeNode parent);
 
-    /**
-     * Проверяет существование узлов с данным родителем
-     */
     boolean existsByParent(TreeNode parent);
 
-    // Загружаем узел с участниками, их пользователями и ролями, а также с puzzles
     @Query("""
         select distinct t from TreeNode t
         left join fetch t.members m
@@ -41,62 +36,49 @@ public interface TreeNodeRepository extends JpaRepository<TreeNode, Long> {
         """)
     Optional<TreeNode> findByIdWithMembersAndPuzzles(@Param("id") Long id);
 
-    // При необходимости: загрузка только для проверки children/count
     @Query("select t from TreeNode t left join fetch t.children where t.id = :id")
     Optional<TreeNode> findByIdWithChildren(@Param("id") Long id);
 
-    // --- НОВЫЕ ОПТИМИЗИРОВАННЫЕ МЕТОДЫ ---
-
-    /**
-     * (Task 2) Проверяет, является ли пользователь участником этого узла ИЛИ любого его предка.
-     * Использует рекурсивный CTE (нативный SQL).
-     * ИСПРАВЛЕНО: Изменена логика JOIN в рекурсивной части для совместимости с H2.
-     */
     @Query(value = """
             WITH RECURSIVE Ancestors(id, parent_id) AS (
-                -- 1. Начальный узел
+                -- 1. Початковий вузол
                 SELECT id, parent_id FROM tree_nodes WHERE id = :startNodeId
                 UNION ALL
-                -- 2. Рекурсивный шаг: присоединяем родителя
+                -- 2. Рекурсивний крок: приєднуємо батька
                 SELECT tn.id, tn.parent_id
                 FROM Ancestors a 
                 JOIN tree_nodes tn ON a.parent_id = tn.id
             )
-            -- 3. Проверяем наличие участника в любом из предков
-            SELECT EXISTS (
+            -- 3. Перевіряємо наявність учасника в будь-якому з предків
+            SELECT CASE WHEN EXISTS (
                 SELECT 1
                 FROM tree_node_members tnm
                 WHERE tnm.user_id = :userId
                 AND tnm.tree_node_id IN (SELECT id FROM Ancestors)
-            )
+            ) THEN 1 ELSE 0 END
             """, nativeQuery = true)
     Integer isMemberOfNodeOrAncestors(@Param("startNodeId") Long startNodeId, @Param("userId") Long userId);
 
-    /**
-     * (Task 2) Проверяет, имеет ли пользователь право в этом узле ИЛИ любом его предке.
-     * Использует рекурсивный CTE (нативный SQL).
-     * ИСПРАВЛЕНО: Изменена логика JOIN в рекурсивной части для совместимости с H2.
-     */
     @Query(value = """
             WITH RECURSIVE Ancestors(id, parent_id) AS (
-                -- 1. Начальный узел
+                -- 1. Початковий вузол
                 SELECT id, parent_id FROM tree_nodes WHERE id = :startNodeId
                 UNION ALL
-                -- 2. Рекурсивный шаг: присоединяем родителя
+                -- 2. Рекурсивний крок: приєднуємо батька
                 SELECT tn.id, tn.parent_id
                 FROM Ancestors a
                 JOIN tree_nodes tn ON a.parent_id = tn.id
             )
-            -- 3. Проверяем наличие права
-            SELECT EXISTS (
+            -- 3. Перевіряємо наявність права
+            SELECT CASE WHEN EXISTS (
                 SELECT 1
                 FROM tree_node_members tnm
                 JOIN tree_node_member_roles tnmr ON tnm.id = tnmr.member_id
                 JOIN role_permissions rp ON tnmr.role_id = rp.role_id
                 WHERE tnm.user_id = :userId
-                AND rp.permission_type = :permissionCode -- Примечание: сравниваем по Integer коду
+                AND rp.permission_type = :permissionCode -- Примітка: порівнюємо за кодом Integer
                 AND tnm.tree_node_id IN (SELECT id FROM Ancestors)
-            )
+            ) THEN 1 ELSE 0 END
             """, nativeQuery = true)
     Integer hasPermissionInNodeOrAncestors(@Param("startNodeId") Long startNodeId,
                                            @Param("userId") Long userId,
@@ -104,15 +86,15 @@ public interface TreeNodeRepository extends JpaRepository<TreeNode, Long> {
 
     @Query(value = """
         WITH RECURSIVE Ancestors(id, parent_id) AS (
-            -- 1. Начальный узел
+            -- 1. Початковий вузол
             SELECT id, parent_id FROM tree_nodes WHERE id = :startNodeId
             UNION ALL
-            -- 2. Рекурсивный шаг: присоединяем родителя
+            -- 2. Рекурсивний крок: приєднуємо батька
             SELECT tn.id, tn.parent_id
             FROM Ancestors a
             JOIN tree_nodes tn ON a.parent_id = tn.id
         )
-        -- 3. Находим максимальный priority
+        -- 3. Знаходимо максимальний priority
         SELECT COALESCE(MAX(r.priority), 0)
         FROM tree_node_members tnm
         JOIN tree_node_member_roles tnmr ON tnm.id = tnmr.member_id
@@ -123,39 +105,26 @@ public interface TreeNodeRepository extends JpaRepository<TreeNode, Long> {
     Long getMaxRolePriorityInNodeOrAncestors(@Param("startNodeId") Long startNodeId,
                                                 @Param("userId") Long userId);
 
-    /**
-     * (Task 2) Проверяет, доступен ли ресурс (Puzzle) в этом узле ИЛИ любом его предке.
-     * Использует рекурсивный CTE (нативный SQL).
-     * ИСПРАВЛЕНО: Изменена логика JOIN в рекурсивной части для совместимости с H2.
-     */
     @Query(value = """
             WITH RECURSIVE Ancestors(id, parent_id) AS (
-                -- 1. Начальный узел
+                -- 1. Початковий вузол
                 SELECT id, parent_id FROM tree_nodes WHERE id = :startNodeId
                 UNION ALL
-                -- 2. Рекурсивный шаг: присоединяем родителя
+                -- 2. Рекурсивний крок: приєднуємо батька
                 SELECT tn.id, tn.parent_id
                 FROM Ancestors a
                 JOIN tree_nodes tn ON a.parent_id = tn.id
             )
-            -- 3. Проверяем наличие задачи
-            SELECT EXISTS (
+            -- 3. Перевіряємо наявність задачі
+            SELECT CASE WHEN EXISTS (
                 SELECT 1
                 FROM tree_node_puzzles tnp
                 WHERE tnp.puzzle_id = :puzzleId
                 AND tnp.tree_node_id IN (SELECT id FROM Ancestors)
-            )
+            ) THEN 1 ELSE 0 END
             """, nativeQuery = true)
     Integer hasResourceInNodeOrAncestors(@Param("startNodeId") Long startNodeId, @Param("puzzleId") Long puzzleId);
 
-
-    // --- НОВЫЙ МЕТОД ДЛЯ ПАГИНАЦИИ (Task 1) ---
-
-    /**
-     * (Task 1) Находит все Puzzle, доступные в узле или его предках, с пагинацией.
-     * Использует рекурсивный CTE (нативный SQL).
-     * ИСПРАВЛЕНО: Обернуто в подзапрос IN() для корректного маппинга Page<Puzzle>.
-     */
     @Query(value = """
 WITH RECURSIVE Ancestors(id, parent_id) AS (
   SELECT id, parent_id FROM tree_nodes WHERE id = :startNodeId
@@ -188,32 +157,32 @@ WHERE p.id IN (
     Page<Long> findAllAccessiblePuzzles(@Param("startNodeId") Long startNodeId, Pageable pageable);
 
     @Query(value = """
-        WITH RECURSIVE Ancestors AS (
-            SELECT id, parent_id, 1 AS level
+        WITH RECURSIVE Ancestors(id, parent_id, depth) AS (
+            SELECT id, parent_id, 1 AS depth
             FROM tree_nodes 
             WHERE id = :treeNodeId
             UNION ALL
-            SELECT tn.id, tn.parent_id, a.level + 1
+            SELECT tn.id, tn.parent_id, a.depth + 1
             FROM Ancestors a
             JOIN tree_nodes tn ON a.parent_id = tn.id
         )
         SELECT id
         FROM Ancestors
-        ORDER BY level DESC
+        ORDER BY depth DESC
         """, nativeQuery = true)
     List<Long> getBreadcrumbIds(@Param("treeNodeId") Long treeNodeId);
 
     @Query(value = """
     WITH RECURSIVE Ancestors(id, parent_id) AS (
-        -- 1. Начальный узел
+        -- 1. Початковий вузол
         SELECT id, parent_id FROM tree_nodes WHERE id = :treeNodeId
         UNION ALL
-        -- 2. Рекурсивный шаг: присоединяем родителя
+        -- 2. Рекурсивний крок: приєднуємо батька
         SELECT tn.id, tn.parent_id
         FROM Ancestors a
         JOIN tree_nodes tn ON a.parent_id = tn.id
     )
-    -- 3. Находим уникальных пользователей с фильтрацией по логину
+    -- 3. Знаходимо унікальних користувачів з фільтрацією за логіном
     SELECT DISTINCT u.id
     FROM tree_node_members tnm
     JOIN users u ON tnm.user_id = u.id

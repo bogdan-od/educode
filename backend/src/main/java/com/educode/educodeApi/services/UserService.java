@@ -18,10 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Сервіс для роботи з користувачами системи.
- * Надає функціонал для автентифікації та отримання даних користувача.
- */
 @Service
 public class UserService implements BaseEntityService<User, Long> {
     @Autowired
@@ -33,19 +29,13 @@ public class UserService implements BaseEntityService<User, Long> {
     @Autowired
     private LazyInitializerService lazyInitializerService;
 
-    /**
-     * Отримує поточного автентифікованого користувача.
-     * @return User об'єкт автентифікованого користувача або null, якщо користувач не автентифікований
-     */
     @Transactional(readOnly = true)
     public User getAuthUser(Set<UserInclude> includes) {
-        // Отримуємо дані автентифікації з контексту безпеки
         Authentication auth = requestContext.getAuthentication();
 
         if (auth == null)
             return null;
 
-        // Конвертуємо дані автентифікації в об'єкт користувача
         MyUserDetails myUserDetails = (MyUserDetails) auth.getPrincipal();
         User user = this.findByLogin(myUserDetails.getUsername(), includes).orElse(null);
 
@@ -80,23 +70,13 @@ public class UserService implements BaseEntityService<User, Long> {
         return getAuthUserElseThrow(includes, new UnauthorizedError("Ви не авторизовані"), new ForbiddenError("Відмовлено в доступі до цього ресурсу"), permissions);
     }
 
-    /**
-     * Перевіряє, чи користувач автентифікований в системі.
-     * @return true якщо користувач автентифікований, false - якщо ні
-     */
     public Boolean isAuth() {
         return requestContext.getAuthentication() != null && requestContext.getAuthentication().isAuthenticated();
     }
 
-    /**
-     * Отримує токен доступу з глобальних змінних.
-     * @return Рядок з токеном доступу або null у випадку помилки
-     */
     public String getAccessToken() {
-        // Перевіряємо наявність JWT токену
         if (requestContext.getJwtToken() == null) return null;
         try {
-            // Витягуємо токен доступу з JWT
             return jwtUtil.extractAccessToken(requestContext.getJwtToken(), true);
         } catch (Exception e) {
             return null;

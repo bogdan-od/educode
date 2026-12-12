@@ -1,14 +1,9 @@
-# Базовий образ з компілятором GCC версії 10.2
 FROM gcc:10.2
 
-# Встановлюємо робочу директорію
 WORKDIR /app
 
-# Копіюємо скрипт entrypoint.sh в робочу директорію
-COPY entrypoint.sh /app/entrypoint.sh
+COPY entrypoint.sh /scripts/entrypoint.sh
 
-# Створюємо конфігураційний файл зі стандартом C17
-RUN echo "c 17" > config.txt
+RUN echo "c 17" > /scripts/language.conf && chmod 0555 /scripts/entrypoint.sh
 
-# Встановлюємо точку входу для запуску команд
 ENTRYPOINT ["sh", "-c"]

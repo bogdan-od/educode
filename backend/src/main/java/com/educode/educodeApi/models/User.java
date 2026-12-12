@@ -8,60 +8,43 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Клас, що представляє користувача в додатку.
- * Містить основну інформацію про користувача, включаючи особисті дані, облікові дані, рейтинг та зв'язки з іншими сутностями системи.
- */
 @Entity
 @Table(name = "users")
 public class User {
-    // Унікальний ідентифікатор користувача
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Ім'я користувача
     private String name;
 
-    // Логін користувача
     private String login;
 
-    // Email користувача
     private String email;
 
-    // Пароль
     @Column(name = "password", nullable = false, columnDefinition = "TEXT")
     private String password;
 
-    // Рейтинг користувача
     @Column(name = "rating", columnDefinition = "INT DEFAULT 0")
     private Integer rating = 0;
 
-    // Зв'язок багато-до-багатьох з ролями користувача
     @ManyToMany(fetch = FetchType.EAGER)
     private Set<Role> roles = new HashSet<>();
 
-    // Токени доступу користувача
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<AccessToken> accessTokens = new HashSet<>();
 
-    // Токени оновлення користувача
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<RefreshToken> refreshTokens = new HashSet<>();
 
-    // Сесії користувача
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Session> sessions = new HashSet<>();
 
-    // Рішення користувача
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Decision> decisions = new HashSet<>();
 
-    // Задачі, створені користувачем
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Puzzle> puzzles = new HashSet<>();
 
-    // Програми, що перевіряють рішення користувачів, створені користувачем
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Checker> checkers = new HashSet<>();
 
@@ -71,26 +54,8 @@ public class User {
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<TreeNodeMember> treeNodeMembers = new HashSet<>();
 
-    /**
-     * Конструктор за замовчуванням
-     */
     public User() {}
 
-    /**
-     * Повний конструктор для створення користувача з усіма параметрами
-     * @param id Ідентифікатор користувача
-     * @param name Ім'я користувача
-     * @param login Логін користувача
-     * @param email Електронна пошта користувача
-     * @param password Пароль користувача
-     * @param rating Рейтинг користувача
-     * @param roles Ролі користувача
-     * @param accessTokens Токени доступу
-     * @param refreshTokens Токени оновлення
-     * @param sessions Сесії користувача
-     * @param decisions Рішення користувача
-     * @param puzzles Задачі користувача
-     */
     public User(Long id, String name, String login, String email, String password, Integer rating, Set<Role> roles, Set<AccessToken> accessTokens, Set<RefreshToken> refreshTokens, Set<Session> sessions, Set<Decision> decisions, Set<Puzzle> puzzles, Set<Checker> checkers) {
         this.id = id;
         this.name = name;
@@ -202,10 +167,6 @@ public class User {
         this.refreshTokens = refreshTokens;
     }
 
-    /**
-     * Додає нову роль до набору ролей користувача
-     * @param role Роль, яку потрібно додати
-     */
     public void addToRoles(Role role) {
         this.roles.add(role);
     }

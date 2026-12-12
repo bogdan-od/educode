@@ -12,23 +12,17 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface TreeNodeInvitationRepository extends JpaRepository<TreeNodeInvitation, Long> {
+    @EntityGraph(attributePaths = {"users", "roles"})
+    Optional<TreeNodeInvitation> findByIdAndTreeNode_Id(Long id, Long treeNodeId);
 
-    /**
-     * Находит приглашение по коду
-     */
     TreeNodeInvitation findByCode(String code);
 
-    /**
-     * Находит все приглашения для узла
-     */
     List<TreeNodeInvitation> findAllByTreeNode(TreeNode treeNode);
 
-    /**
-     * Удаляет все приглашения для узла
-     */
     void deleteAllByTreeNode(TreeNode treeNode);
 
     @EntityGraph(attributePaths = {"users", "roles"})

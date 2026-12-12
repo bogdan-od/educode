@@ -1,24 +1,10 @@
 #!/bin/sh
+set -eu
 
-# Файл конфігурації, який зберігає мову та версію
-CONFIG_FILE="config.txt"
-
-# Отримуємо дію з першого аргументу
 ACTION=$1
+CODE_DIR=$2
+read -r LANGUAGE LANG_VERSION < "$(dirname "$0")/language.conf"
 
-if [ -f "$CONFIG_FILE" ]; then
-    # Зчитуємо мову та версію з файлу
-    read -r LANGUAGE LANG_VERSION < "$CONFIG_FILE"
-else
-    # Якщо файл не існує, запитуємо у користувача
-    LANGUAGE=$3
-    LANG_VERSION=$4
-
-    # Зберігаємо мову та версію у файл
-    echo "$LANGUAGE $LANG_VERSION" > "$CONFIG_FILE"
-fi
-
-# Визначаємо файли вхідного коду та вихідного файлу в залежності від мови програмування
 case "$LANGUAGE" in
     "assembler")
     	FILE="main.asm"
@@ -106,15 +92,11 @@ case "$LANGUAGE" in
         ;;
 esac
 
-# Створюємо файл з кодом, якщо він не існує
-if [ ! -f "$FILE" ]; then
-	echo "$2" > "$FILE"
-fi
-
-# Обробка команд збірки та запуску
 case "$ACTION" in
     "build")
-        # Компіляція коду в залежності від мови програмування
+        # Staging-каталог приватний на хості, але API має могти видаляти каталоги, створені компілятором.
+        umask 000
+        cp "$CODE_DIR/source" "$FILE"
         case $LANGUAGE in
 		"assembler")
 		    nasm -f elf64 -o output.o $FILE
@@ -182,7 +164,18 @@ case "$ACTION" in
 	    esac
         ;;
     "run")
-        # Запуск програми в залежності від мови програмування
+        case "$3" in
+            run_user) exec < "$CODE_DIR/input" > "$CODE_DIR/output" ;;
+            run_checker)
+                # Для парних FIFO сторони мають відкривати різні канали першими.
+                if [ -p "$CODE_DIR/output" ]; then
+                    exec > "$CODE_DIR/output" < "$CODE_DIR/input"
+                else
+                    exec < "$CODE_DIR/input"
+                fi
+                ;;
+            *) exit 2 ;;
+        esac
         case "$LANGUAGE" in
             "c" | "cpp" | "cpp_gmp" | "rust" | "d_gdc" | "go" | "swift" | "csharp_dotnet" | "assembler" | "pascal_fpc")
                 $OUTPUT

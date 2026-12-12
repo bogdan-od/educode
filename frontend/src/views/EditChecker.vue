@@ -1,7 +1,6 @@
 <template>
     <h1>Редагування checker'а</h1>
     <form @submit.prevent="updateChecker" class="main-form" v-if="!loading">
-        <!-- Поле для назви checker'а -->
         <div class="form-group">
             <div><i class="fa-solid fa-signature"></i></div>
             <input type="text" v-model="values.name" name="name" id="name" placeholder="Назва checker'а" required>
@@ -9,7 +8,6 @@
             <p class="hint error">{{ errors.name }}</p>
         </div>
 
-        <!-- Вибір мови програмування -->
         <div class="form-group">
             <div><i class="fa-solid fa-code"></i></div>
             <select v-model="values.languageId" name="languageId" id="languageId" required>
@@ -20,12 +18,10 @@
             <p class="hint error">{{ errors.languageId }}</p>
         </div>
 
-        <!-- Показуємо поточний файл -->
         <div class="form-group-custom" v-if="currentFileName">
             <p class="label">Поточний файл: <strong>{{ currentFileName }}</strong></p>
         </div>
 
-        <!-- Поле для завантаження нового файлу з кодом -->
         <div class="form-group-custom">
             <p class="label">Новий файл з кодом checker'а (залишіть порожнім, щоб зберегти поточний)</p>
             <FileUploader v-model="values.file" placeholder="Виберіть новий файл з кодом" button-text="Завантажити" :multiple="false" :show-previews="true"/>
@@ -37,14 +33,12 @@
         </div>
 
         <br>
-        <!-- Кнопка для відправки форми -->
         <LinkBtn role="btn" type="submit" img="waves1.svg" bold="true" anim="go" :disabled="!form_valid || submitting">
             <i class="fa-regular fa-save"></i> {{ submitting ? 'Збереження...' : 'Зберегти' }}
         </LinkBtn>
 
         <br><br>
         
-        <!-- Кнопка для видалення задачі -->
         <LinkBtn role="btn" type="button" img="wave2.svg" anim="bg-scale" @click="showDeleteConfirmation">
             <i class="fa-solid fa-trash"></i> Видалити checker
         </LinkBtn>
@@ -158,7 +152,6 @@ const store = useStore()
 const router = useRouter()
 const route = useRoute()
 
-// Реактивні дані
 const values = reactive({
     name: '',
     languageId: '',
@@ -185,10 +178,8 @@ const loading = ref(true)
 const submitting = ref(false)
 const currentFileName = ref('')
 
-// Computed properties
 const checkerLanguages = computed(() => store.getters.checkerLanguages || [])
 
-// Methods
 const loadChecker = async () => {
     try {
         loading.value = true
@@ -240,7 +231,6 @@ const updateChecker = async () => {
 }
 
 const handleError = (error) => {
-    // Очищуємо попередні помилки
     Object.keys(errors).forEach(key => {
         errors[key] = ''
     })
@@ -249,7 +239,6 @@ const handleError = (error) => {
         const errorData = error.response.data
         
         if (errorData.code === 'VALIDATION_ERROR' && errorData.details && errorData.details.fields) {
-            // Обробка помилок валідації
             const fields = errorData.details.fields
             
             Object.keys(fields).forEach(fieldName => {
@@ -258,7 +247,6 @@ const handleError = (error) => {
                 }
             })
         } else {
-            // Інші помилки
             modalInfo.title = "Помилка"
             modalInfo.text = errorData.error || 'Сталася помилка при оновленні checker\'а'
             modalInfo.type = "error"
@@ -275,7 +263,6 @@ const handleError = (error) => {
 const validateForm = () => {
     form_valid.value = true
     
-    // Перевірка назви checker'а
     if (values.name.length < 1 || values.name.length > 100) {
         errors.name = 'Назва checker\'а повинна містити від 1 до 100 символів'
         form_valid.value = false
@@ -283,7 +270,6 @@ const validateForm = () => {
         errors.name = ''
     }
 
-    // Перевірка мови програмування
     if (!values.languageId) {
         errors.languageId = 'Оберіть мову програмування'
         form_valid.value = false
@@ -325,12 +311,10 @@ const deleteChecker = async () => {
     }
 }
 
-// Watchers
 watch(values, () => {
     validateForm()
 }, { deep: true })
 
-// Lifecycle hooks
 onMounted(async () => {
     await loadJsonStaticResource("checkerLanguages")
     await loadChecker()

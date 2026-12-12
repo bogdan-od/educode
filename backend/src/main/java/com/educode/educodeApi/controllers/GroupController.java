@@ -25,10 +25,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Контроллер для Group - только специфичные для Group операции
- * Общая логика (участники, задачи) вынесена в TreeNodeController
- */
 @RestController
 @RequestMapping("/api/group")
 public class GroupController {
@@ -62,9 +58,6 @@ public class GroupController {
         this.roleService = roleService;
     }
 
-    /**
-     * Создать новую Group
-     */
     @PostMapping("/create")
     public ResponseEntity<Map<String, Object>> createGroup(@RequestBody @Valid GroupCreateDTO groupCreateDTO) {
         User authUser = userService.getAuthUserElseThrow();
@@ -84,23 +77,18 @@ public class GroupController {
             parentTreeNode = parentNode.getTreeNode();
         }
 
-        // Проверяем право на создание групп
         if (parentTreeNode == null) {
-            // Создание "плавающей" группы без родителя - проверяем глобальное право
             if (!authUser.hasPermission(PermissionType.CREATE_GROUPS)) {
-                throw new ForbiddenError("Вам не дозволено створювати корневі групи");
+                throw new ForbiddenError("Вам не дозволено створювати кореневі групи");
             }
         } else {
-            // Создание группы в узле - проверяем право в родителе
             if (!treeNodeService.hasPermission(parentTreeNode, authUser, PermissionType.CREATE_GROUPS)) {
                 throw new ForbiddenError("Вам не дозволено створювати тут групи");
             }
         }
 
-        // Создаем Group с TreeNode
         Group group = groupService.createGroup(groupCreateDTO.title(), groupCreateDTO.description(), parentTreeNode);
 
-        // Добавляем создателя как владельца
         TreeNodeMember member = memberService.addMember(
                 authUser,
                 group.getTreeNode(),
@@ -118,9 +106,6 @@ public class GroupController {
         ));
     }
 
-    /**
-     * Обновить Group
-     */
     @PutMapping("/{id}")
     public ResponseEntity<Map<String, Object>> updateGroup(
             @PathVariable Long id,
@@ -151,13 +136,14 @@ public class GroupController {
             newParentTreeNode = newParentNode.getTreeNode();
         }
 
-        // Проверка прав на редактирование
         if (!treeNodeService.hasPermission(currentTreeNode, authUser, PermissionType.EDIT_GROUPS)) {
             throw new ForbiddenError("Вам не дозволено редагувати цю групу");
         }
 
-        // Если меняем родителя - проверяем права на перемещение
-        if (!Objects.equals(currentTreeNode.getParent(), newParentTreeNode)) {
+        boolean changeParent = groupUpdateDTO.parentSpecified()
+                && !Objects.equals(currentTreeNode.getParentId(),
+                        newParentTreeNode == null ? null : newParentTreeNode.getId());
+        if (changeParent) {
             log.debug("Parent change detected for group id={}. Old: {}, New: {}",
                     id, currentTreeNode.getParentId(), groupUpdateDTO.parentId());
             if (!treeNodeService.hasPermission(currentTreeNode, authUser, PermissionType.MOVE_GROUPS)) {
@@ -168,15 +154,9 @@ public class GroupController {
                     !treeNodeService.hasPermission(newParentTreeNode, authUser, PermissionType.CREATE_GROUPS)) {
                 throw new ForbiddenError("Вам не дозволено додавати групи до цільового батька");
             }
-
-            // Перемещаем группу
-            groupService.moveGroup(group, newParentTreeNode);
         }
 
-        // Обновляем Group
-        group.setTitle(groupUpdateDTO.title());
-        group.setDescription(groupUpdateDTO.description());
-        groupService.update(group);
+        groupService.updateGroup(id, groupUpdateDTO, changeParent, newParentTreeNode);
 
         return ResponseEntity.ok(Map.of(
                 "message", "Групу успішно оновлено",
@@ -184,9 +164,6 @@ public class GroupController {
         ));
     }
 
-    /**
-     * Удалить Group
-     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> deleteGroup(@PathVariable Long id) {
         User authUser = userService.getAuthUserElseThrow();
@@ -199,21 +176,17 @@ public class GroupController {
 
         TreeNode treeNode = group.getTreeNode();
 
-        // Проверяем право на удаление
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.DELETE_GROUPS)) {
             throw new ForbiddenError("Вам не дозволено видаляти цю групу");
         }
 
-        groupService.delete(group); // TreeNode удалится автоматически через cascade
+        groupService.delete(group); // TreeNode видаляється автоматично через cascade
 
         return ResponseEntity.ok(Map.of(
                 "message", "Групу успішно видалено"
         ));
     }
 
-    /**
-     * Получить Group по ID
-     */
     @GetMapping("/{id}")
     public ResponseEntity<GroupViewDTO> getGroup(@PathVariable Long id) {
         log.debug("Request to get group id={}", id);
@@ -238,9 +211,6 @@ public class GroupController {
         return ResponseEntity.ok(groupMapper.toViewDTO(group));
     }
 
-    /**
-     * Получить список всех Group
-     */
     @GetMapping("/list")
     public ResponseEntity<AllGroupViewDTO> getGroupList(
             @RequestParam(defaultValue = "1") Integer page,

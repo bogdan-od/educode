@@ -27,22 +27,20 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
 
     @BeforeEach
     public void setupMembers() {
-        // ИСПРАВЛЕНИЕ: Используем setupUser для создания/поиска И мокирования findById
         adminUser = setupUser("admin");
         targetUser = setupUser("target");
 
-        testNode = createNode("Test Node", null);
+        Node parent = createNode("Parent Node", null);
+        setupMember(parent.getTreeNode(), targetUser, "STUDENT");
+        testNode = createNode("Test Node", parent.getTreeNode());
     }
-
-    // --- Тесты на POST /{treeNodeId}/members/add ---
 
     @Test
     public void testAddMember_Success() throws Exception {
-        // "Логиним" adminUser и даем ему права в узле
         loginUser(adminUser);
-        setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER"); // Даем права
+        setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
 
-        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"));
+        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"), false);
 
         mvc.perform(post("/api/tree-node/{treeNodeId}/members/add", testNode.getTreeNode().getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -55,8 +53,7 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
 
     @Test
     public void testAddMember_Fail_Unauthenticated() throws Exception {
-        // Не "логиним" никого (loginUser не вызывается)
-        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"));
+        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"), false);
 
         mvc.perform(post("/api/tree-node/{treeNodeId}/members/add", testNode.getTreeNode().getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -66,11 +63,10 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
 
     @Test
     public void testAddMember_Fail_NoPermission() throws Exception {
-        // "Логиним" adminUser, но НЕ даем ему прав в узле (он просто "STUDENT")
         loginUser(adminUser);
         setupMember(testNode.getTreeNode(), adminUser, "STUDENT");
 
-        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"));
+        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"), false);
 
         mvc.perform(post("/api/tree-node/{treeNodeId}/members/add", testNode.getTreeNode().getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -84,10 +80,10 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
         loginUser(adminUser);
         setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
 
-        // targetUser УЖЕ является участником
+        // targetUser вже є учасником
         setupMember(testNode.getTreeNode(), targetUser, "STUDENT");
 
-        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"));
+        AddMemberDTO dto = new AddMemberDTO(targetUser.getId(), Set.of("STUDENT"), false);
 
         mvc.perform(post("/api/tree-node/{treeNodeId}/members/add", testNode.getTreeNode().getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -101,9 +97,9 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
         loginUser(adminUser);
         setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
 
-        AddMemberDTO dto = new AddMemberDTO(9999L, Set.of("STUDENT")); // Несуществующий ID
+        AddMemberDTO dto = new AddMemberDTO(9999L, Set.of("STUDENT"), false); // Неіснуючий ID
 
-        // (userService.findById(9999L) вернет null, т.к. не был замокирован)
+        // (userService.findById(9999L) поверне null, бо не був замокований)
         mvc.perform(post("/api/tree-node/{treeNodeId}/members/add", testNode.getTreeNode().getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
@@ -111,13 +107,11 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.error", containsString("Не знайдено користувача")));
     }
 
-    // --- Тесты на DELETE /{treeNodeId}/members/{userId} ---
-
     @Test
     public void testRemoveMember_Success() throws Exception {
         loginUser(adminUser);
         setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
-        setupMember(testNode.getTreeNode(), targetUser, "STUDENT"); // Добавляем пользователя для удаления
+        setupMember(testNode.getTreeNode(), targetUser, "STUDENT");
 
         assertTrue(memberRepository.existsByUserAndTreeNode(targetUser, testNode.getTreeNode()));
 
@@ -132,7 +126,7 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
     @Test
     public void testRemoveMember_Fail_NoPermission() throws Exception {
         loginUser(adminUser);
-        // Даем права "STUDENT" (недостаточно для удаления)
+        // Даємо права "STUDENT" (недостатньо для видалення)
         setupMember(testNode.getTreeNode(), adminUser, "STUDENT");
         setupMember(testNode.getTreeNode(), targetUser, "STUDENT");
 
@@ -145,13 +139,11 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
     @Test
     public void testRemoveMember_Fail_LastOwner() throws Exception {
         loginUser(adminUser);
-        // adminUser - ЕДИНСТВЕННЫЙ владелец
+        // adminUser - єдиний власник
         setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
 
         assertEquals(1, memberRepository.countMembersWithRole(testNode.getTreeNode().getId(), "NODE_OWNER"));
 
-        // Пытаемся удалить сами себя
-        // ИСПРАВЛЕНИЕ: `findById(adminUser.getId())` теперь работает благодаря `setupUser`
         mvc.perform(delete("/api/tree-node/{treeNodeId}/members/{userId}",
                         testNode.getTreeNode().getId(), adminUser.getId()))
                 .andExpect(status().isBadRequest())
@@ -163,13 +155,11 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
         loginUser(adminUser);
         setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
 
-        // Добавляем второго владельца
-        User otherOwner = setupUser("other"); // ИСПРАВЛЕНО: setupUser мокирует findById
+        User otherOwner = setupUser("other");
         setupMember(testNode.getTreeNode(), otherOwner, "NODE_OWNER");
 
         assertEquals(2, memberRepository.countMembersWithRole(testNode.getTreeNode().getId(), "NODE_OWNER"));
 
-        // Пытаемся удалить сами себя
         mvc.perform(delete("/api/tree-node/{treeNodeId}/members/{userId}",
                         testNode.getTreeNode().getId(), adminUser.getId()))
                 .andExpect(status().isOk());
@@ -177,17 +167,14 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
         assertEquals(1, memberRepository.countMembersWithRole(testNode.getTreeNode().getId(), "NODE_OWNER"));
     }
 
-    // --- Тесты на PUT /{treeNodeId}/members/{userId}/roles ---
-
     @Test
     public void testUpdateMemberRoles_Success() throws Exception {
         loginUser(adminUser);
-        setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER"); // У adminUser есть права
-        setupMember(testNode.getTreeNode(), targetUser, "STUDENT"); // targetUser - студент
+        setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
+        setupMember(testNode.getTreeNode(), targetUser, "STUDENT");
 
         UpdateMemberRolesDTO dto = new UpdateMemberRolesDTO(Set.of("TEACHER"));
 
-        // ИСПРАВЛЕНИЕ: `findById(targetUser.getId())` теперь работает
         mvc.perform(put("/api/tree-node/{treeNodeId}/members/{userId}/roles",
                         testNode.getTreeNode().getId(), targetUser.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -239,7 +226,7 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
     @Test
     public void testUpdateMemberRoles_Fail_NoPermission() throws Exception {
         loginUser(adminUser);
-        setupMember(testNode.getTreeNode(), adminUser, "STUDENT"); // У adminUser НЕТ прав
+        setupMember(testNode.getTreeNode(), adminUser, "STUDENT");
         setupMember(testNode.getTreeNode(), targetUser, "STUDENT");
 
         UpdateMemberRolesDTO dto = new UpdateMemberRolesDTO(Set.of("TEACHER"));
@@ -255,13 +242,11 @@ public class TreeNodeMemberControllerTest extends AbstractIntegrationTest {
     @Test
     public void testUpdateMemberRoles_Fail_RemoveLastOwnerRole() throws Exception {
         loginUser(adminUser);
-        // adminUser - единственный владелец
+        // adminUser - єдиний власник
         setupMember(testNode.getTreeNode(), adminUser, "NODE_OWNER");
 
-        // Пытаемся снять с себя роль владельца
         UpdateMemberRolesDTO dto = new UpdateMemberRolesDTO(Set.of("STUDENT"));
 
-        // ИСПРАВЛЕНИЕ: `findById(adminUser.getId())` теперь работает
         mvc.perform(put("/api/tree-node/{treeNodeId}/members/{userId}/roles",
                         testNode.getTreeNode().getId(), adminUser.getId())
                         .contentType(MediaType.APPLICATION_JSON)

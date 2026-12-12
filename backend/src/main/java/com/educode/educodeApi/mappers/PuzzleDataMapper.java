@@ -19,6 +19,6 @@ public class PuzzleDataMapper {
 
     public void setFromUpdateDTO(PuzzleData puzzleData, PuzzleDataUpdateDTO puzzleDataUpdateDTO) {
         puzzleData.setInput(puzzleDataUpdateDTO.getInput());
-        puzzleData.setOutput(puzzleData.getOutput());
+        puzzleData.setOutput(puzzleDataUpdateDTO.getOutput());
     }
 }

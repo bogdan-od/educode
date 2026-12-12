@@ -7,9 +7,6 @@ import org.slf4j.LoggerFactory;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/**
- * Ресурс временной директории
- */
 public class SharedTmpDirectory extends SharedResource {
     private final Path tmpDirPath;
     private final FileManagementUtil fileManagementUtil;

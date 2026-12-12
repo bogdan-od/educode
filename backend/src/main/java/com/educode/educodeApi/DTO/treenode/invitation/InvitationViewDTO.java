@@ -13,6 +13,7 @@ public record InvitationViewDTO(
         LocalDateTime expiresAt,
         boolean active,
         String invitationType,
+        String invitationTypeKey,
         Long allowedTreeNodeId,
         int userCount,
         Boolean canLeaveOnJoin

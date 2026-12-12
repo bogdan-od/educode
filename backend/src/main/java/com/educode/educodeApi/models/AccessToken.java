@@ -5,41 +5,28 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Клас, модель для таблиці в базі даних, що представляє токен доступу.
- * Використовується для аутентифікації та авторизації користувачів.
- */
 @Entity
 @Table(name = "access_tokens")
 public class AccessToken implements BeforeRealUpdate {
 
-    // Унікальний ідентифікатор токену
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Користувач, якому належить токен
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // Сесія, пов'язана з токеном
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id", nullable = false, unique = true)
     private Session session;
 
-    // Значення токену
     @Column(nullable = false, unique = true)
     private String token;
 
-    // Дата та час закінчення дії токену
     @Column(nullable = false, columnDefinition = "TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6)")
     private LocalDateTime validUntil;
 
-    /**
-     * Метод, що викликається перед збереженням нового токену.
-     * Встановлює термін дії токену на 2 години від поточного часу.
-     */
     @PrePersist
     public void prePersist() {
         if (this.validUntil == null) {
@@ -47,28 +34,13 @@ public class AccessToken implements BeforeRealUpdate {
         }
     }
 
-    /**
-     * Метод, що викликається перед оновленням токену.
-     * Оновлює термін дії токену на 2 години від поточного часу.
-     */
     @Override
     public void preRealUpdate() {
         this.validUntil = LocalDateTime.now().plus(2, TimeUnit.HOURS.toChronoUnit());
     }
 
-    /**
-     * Конструктор за замовчуванням.
-     */
     public AccessToken() {}
 
-    /**
-     * Конструктор з параметрами для створення токену доступу.
-     * @param id Унікальний ідентифікатор
-     * @param user Користувач
-     * @param session Сесія
-     * @param token Значення токену
-     * @param validUntil Термін дії
-     */
     public AccessToken(Long id, User user, Session session, String token, LocalDateTime validUntil) {
         this.id = id;
         this.user = user;

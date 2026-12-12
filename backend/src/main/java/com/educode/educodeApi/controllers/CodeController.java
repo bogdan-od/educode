@@ -15,7 +15,6 @@ import com.educode.educodeApi.properties.ContainerProperties;
 import com.educode.educodeApi.repositories.DecisionRepository;
 import com.educode.educodeApi.repositories.PuzzleDataRepository;
 import com.educode.educodeApi.repositories.PuzzleRepository;
-import com.educode.educodeApi.repositories.UserRepository;
 import com.educode.educodeApi.services.*;
 import com.educode.educodeApi.utils.DoubleUtils;
 import jakarta.persistence.EntityManager;
@@ -40,37 +39,26 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 
-/**
- * Контролер для управління кодом та виконанням тестів
- */
-@RestController // Вказуємо, що це контролер REST API, тоді відповідь буде в форматі JSON
+@RestController
 @RequestMapping("/api/code")
 public class CodeController {
 
     private static final Logger log = LoggerFactory.getLogger(CodeController.class);
 
-    // Сервіс для роботи з користувачами
     @Autowired
     private UserService userService;
-    // Репозиторій для роботи з задачами
     @Autowired
     private PuzzleRepository puzzleRepository;
-    // Репозиторій для роботи з даними задач
     @Autowired
     private PuzzleDataRepository puzzleDataRepository;
-    // Репозиторій для роботи з користувачами
     @Autowired
-    private UserRepository userRepository;
-    // Сервіс для виконання коду
+    private DecisionService decisionService;
     @Autowired
     private ContainerExecutionService containerExecutionService;
-    // Репозиторій для роботи з рішеннями
     @Autowired
     private DecisionRepository decisionRepository;
-    // Сервіс для роботи з чергою компіляції
     @Autowired
     private CompileQueueService compileQueueService;
-    // Сервіс для виконання завдань
     @Autowired
     private TaskExecutor taskExecutor;
     @PersistenceContext
@@ -92,37 +80,21 @@ public class CodeController {
     @Autowired
     private TreeNodeHierarchyService treeNodeHierarchyService;
 
-    /**
-      * Виконує код, надісланий користувачем
-      *
-      * @param codeExecuteDTO DTO об'єкт, що містить код для виконання, мову програмування та вхідні дані
-      * @return ResponseEntity з результатами виконання коду
-      *         - У разі успіху повертає вихідні дані програми
-      *         - У разі помилки повертає відповідне повідомлення про помилку
-      *         - Код відповіді 401 якщо користувач не авторизований
-      *         - Код відповіді 422 якщо мова програмування не підтримується
-      *         - Код відповіді 500 у випадку внутрішньої помилки сервера
-      */
     @PostMapping("/execute")
     public ResponseEntity<Map<String, Object>> executeCode(@RequestBody @Valid CodeExecuteDTO codeExecuteDTO) {
-        // Перевіряємо чи користувач авторизований
         if (!userService.isAuth()) {
             return ResponseEntity.status(401).build();
         }
 
         Map<String, Object> response = new HashMap<>();
 
-        // Генеруємо унікальний ідентифікатор для виконання
         Long executionId = new Random().nextLong();
 
-        // Додаємо ідентифікатор до черги компіляції
         compileQueueService.addToQueue(executionId);
 
         try {
-            // Очікуємо поки звільниться місце в черзі
             compileQueueService.waitForQueue(executionId);
         } catch (InterruptedException e) {
-            // Видаляємо ідентифікатор з черги у випадку перевищення часу очікування
             compileQueueService.removeFromQueue(executionId);
             response.put("error", "Вихід за межі часу очікування");
             return ResponseEntity.ok(response);
@@ -130,9 +102,7 @@ public class CodeController {
 
         String output = null;
         try {
-            // Розділяємо мову програмування та версію
             String[] spVals = codeExecuteDTO.getLanguage().split(":");
-            // Виконуємо код з обмеженнями пам'яті (256 МБ) та часу (5 секунд)
             output = containerExecutionService.runCode(spVals[0], spVals[1], codeExecuteDTO.getCode(), codeExecuteDTO.getInput(), containerProperties.getMemoryLimit(), containerProperties.getTimeLimit());
         } catch (ContainerException e) {
             var mapping = containerExceptionMapper.map(e);
@@ -140,36 +110,30 @@ public class CodeController {
             log.warn(e.getLogTemplate(), e.getLogArgs());
             return ResponseEntity.status(mapping.status()).body(response);
         } catch (Exception e) {
-            // Обробка непередбачених помилок
             response.put("message", "Несподівана помилка");
             return ResponseEntity.status(500).body(response);
         } finally {
-            // Видаляємо завдання з черги після завершення
             compileQueueService.removeFromQueue(executionId);
         }
 
-        // Додаємо результат виконання до відповіді, якщо він ще не був доданий
         if (!response.containsKey("output"))
             response.put("output", output);
         return ResponseEntity.ok(response);
     }
 
-    /**
-      * Тестує код користувача на задачі
-      *
-      * @param codeTestDTO DTO з кодом, мовою програмування та ідентифікатором задачі
-      * @return SseEmitter для відправки результатів тестування в реальному часі
-      *         - Відправляє повідомлення про проходження кожного тесту
-      *         - Відправляє загальний результат тестування
-      *         - Оновлює рейтинг користувача при успішному проходженні тестів
-      *         - Код відповіді 401 якщо користувач не авторизований
-      * @throws IOException якщо виникла помилка при відправці даних
-      */
+    private static String normalizeOutput(String text) {
+        String unixLineEndings = text.replace("\r\n", "\n");
+        String withoutTrailingSpaces = unixLineEndings.replaceAll("[ \\t]+(?=\\n|$)", "");
+        return withoutTrailingSpaces.replaceAll("\\n+$", "");
+    }
+
     @PostMapping(value = "/test", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter testCode(@RequestBody @Valid CodeTestDTO codeTestDTO) throws IOException {
-        SseEmitter emitter = new SseEmitter(180000L);
+        return testCode(codeTestDTO, new SseEmitter(180000L));
+    }
 
-        // Перевіряємо авторизацію користувача
+    SseEmitter testCode(CodeTestDTO codeTestDTO, SseEmitter emitter) throws IOException {
+
         User loggedUser = userService.getAuthUser();
         if (loggedUser == null) {
             emitter.send(SseEmitter.event().name("message").data("Щоб виконувати тестування ваших розв'язків, потрібно зареєструватися.").reconnectTime(3000));
@@ -177,7 +141,6 @@ public class CodeController {
             return emitter;
         }
 
-        // Перевіряємо наявність задачі та необхідних даних
         Puzzle puzzle = puzzleService.findById(codeTestDTO.getPuzzleId(), Set.of(PuzzleInclude.PUZZLE_DATA, PuzzleInclude.CHECKER));
         if (puzzle == null || codeTestDTO.getPuzzleId() == null || codeTestDTO.getCode() == null || codeTestDTO.getLanguage() == null) {
             emitter.complete();
@@ -209,19 +172,25 @@ public class CodeController {
 
             if (treeNode == null)
                 throw new BadRequestException("Вузол за таким ID не знайдено");
-            if (!treeNodeService.hasResource(treeNode, puzzle))
-                throw new BadRequestException("Задача не належить цьому вузлу");
+            if (!treeNodeService.isMember(treeNode, loggedUser) || !treeNodeService.hasResource(treeNode, puzzle))
+                throw new NotFoundError();
             if (!treeNodeService.hasPermission(treeNode, loggedUser, PermissionType.SUBMIT_DECISIONS))
                 throw new ForbiddenError("В цій групі вам не дозволено відправляти рішення");
         }
 
-        if (!puzzle.getEnabled() && codeTestDTO.getHomeworkId() == null && codeTestDTO.getTreeNodeId() == null) {
-            emitter.send(SseEmitter.event().name("message").data("Ця задача недоступна для нових рішень.").reconnectTime(3000));
-            emitter.complete();
-            return emitter;
+        if (codeTestDTO.getHomeworkId() == null && codeTestDTO.getTreeNodeId() == null) {
+            if (!Boolean.TRUE.equals(puzzle.getVisible())
+                    && !Objects.equals(puzzle.getUser().getId(), loggedUser.getId())
+                    && !loggedUser.hasPermission(PermissionType.VIEW_ALL_PUZZLES)) {
+                throw new NotFoundError();
+            }
+            if (!puzzle.getEnabled()) {
+                emitter.send(SseEmitter.event().name("message").data("Ця задача недоступна для нових рішень.").reconnectTime(3000));
+                emitter.complete();
+                return emitter;
+            }
         }
 
-        // Перевіряємо чи немає незавершених рішень
         List<Decision> oldDecisions = decisionRepository.findAllByUserAndPuzzle(loggedUser, puzzle);
 
         LocalDateTime now = LocalDateTime.now();
@@ -231,20 +200,15 @@ public class CodeController {
             return emitter;
         }
 
-        // Створюємо нове рішення та додаємо його в чергу компіляції
         Decision[] thisDecision = new Decision[1];
         thisDecision[0] = new Decision(null, codeTestDTO.getCode(), codeTestDTO.getLanguage(), 0.0f, loggedUser, puzzle, LocalDateTime.now(), false, false);
-        thisDecision[0].setHomework(homework);
-        thisDecision[0] = decisionRepository.save(thisDecision[0]);
+        thisDecision[0] = decisionService.start(thisDecision[0], homework == null ? null : homework.getId());
 
-        // Додаємо рішення в чергу компіляції
         compileQueueService.addToQueue(thisDecision[0].getId());
 
         try {
-            // Очікуємо черги
             compileQueueService.waitForQueue(thisDecision[0].getId());
         } catch (InterruptedException e) {
-            // Видаляємо ідентифікатор з черги у випадку перевищення часу очікування
             decisionRepository.delete(thisDecision[0]);
             compileQueueService.removeFromQueue(thisDecision[0].getId());
             emitter.send(SseEmitter.event().name("message").data("Вихід за межі часу очікування").reconnectTime(3000));
@@ -252,16 +216,17 @@ public class CodeController {
             return emitter;
         }
 
-        // Запускаємо тестування
         taskExecutor.execute(() -> {
+            SubmissionEvents events = new SubmissionEvents(emitter);
+            boolean persisted = false;
             try {
                 String[] spVals = codeTestDTO.getLanguage().split(":");
                 float totalScore = 0.0f;
+                boolean correct = false;
                 if (puzzle.getTaskType() == TaskType.NON_INTERACTIVE || puzzle.getTaskType() == TaskType.OUTPUT_CHECKING) {
                     int i = 1;
                     List<PuzzleData> passedTests = new ArrayList<>();
                     List<Pair<PuzzleData, Float>> halfPassedTests = new ArrayList<>();
-                    // Проходимо по всім тестам задачі
 
                     CheckerDTO checkerDTO = checkerMapper.toTechDTO(puzzle.getChecker());
                     try (DockerContainer userContainer = containerExecutionService.prepareForRun(spVals[0], spVals[1], codeTestDTO.getCode(), containerProperties.getMemoryLimit(), TaskType.OUTPUT_CHECKING);
@@ -273,7 +238,7 @@ public class CodeController {
                                 boolean isIncorrect = true;
                                 if (puzzle.getTaskType() == TaskType.NON_INTERACTIVE || (puzzle.getTaskType() == TaskType.OUTPUT_CHECKING && puzzleData.getOutput() != null)) {
                                     String output = containerExecutionService.runCode(userContainer, puzzleData.getInput(), puzzle.getTimeLimit());
-                                    isCorrect = output.equals(puzzleData.getOutput());
+                                    isCorrect = puzzleData.getOutput() != null && normalizeOutput(output).equals(normalizeOutput(puzzleData.getOutput()));
                                     isIncorrect = !isCorrect;
                                 } else if (puzzleData.getOutput() == null) {
                                     result = containerExecutionService.runCodeCheckingOutput(userContainer, checkerContainer, puzzleData.getInput(), puzzle.getTimeLimit(), checkerDTO);
@@ -282,50 +247,45 @@ public class CodeController {
                                     isIncorrect = result.getScore() == 0.0d;
                                 }
                                 if (isCorrect) {
-                                    emitter.send(SseEmitter.event().name("message").data("Test #" + i + " пройдено").reconnectTime(3000));
+                                    events.send("Test #" + i + " пройдено");
                                     passedTests.add(puzzleData);
                                 } else {
-                                    emitter.send(SseEmitter.event().name("message").data("Test #" + i + " не пройдено" + (result != null ? " (" + DoubleUtils.format(result.getScore(), 2) + "%)" : "")).reconnectTime(3000));
+                                    events.send("Test #" + i + " не пройдено" + (result != null ? " (" + DoubleUtils.format(result.getScore(), 2) + "%)" : ""));
                                     if (!isIncorrect) {
                                         halfPassedTests.add(Pair.of(puzzleData, result.getRealScore(puzzleData.getScore())));
                                     }
                                 }
                                 if (result != null && result.getMessage() != null && !result.getMessage().isBlank()) {
-                                    emitter.send(SseEmitter.event().name("message").data("Повідомлення від викладача: " + result.getMessage()).reconnectTime(3000));
+                                    events.send("Повідомлення від викладача: " + result.getMessage());
                                 }
                             } catch (ContainerException | InteractiveResultParsingException e) {
                                 var mapper = containerExceptionMapper.map(e);
                                 containerExceptionMapper.act(e, thisDecision[0], puzzle.getChecker());
-                                emitter.send(SseEmitter.event().name("message").data("Test #" + i + " не пройдено. " + mapper.message()).reconnectTime(3000));
+                                events.send("Test #" + i + " не пройдено. " + mapper.message());
                             } catch (Exception e) {
-                                emitter.send(SseEmitter.event().name("message").data("Test #" + i + " не пройдено, через несподівану помилку").reconnectTime(3000));
+                                events.send("Test #" + i + " не пройдено, через несподівану помилку");
                             } finally {
                                 i++;
                             }
                         }
                     } catch (ContainerCreateException e) {
-                        emitter.send(SseEmitter.event().name("message").data("Тестування не пройдено через те, що на сервері сталася технічна помилка").reconnectTime(3000));
+                        events.send("Тестування не пройдено через те, що на сервері сталася технічна помилка");
                         throw e;
                     } catch (UnsupportedLanguageException e) {
-                        emitter.send(SseEmitter.event().name("message").data("Тестування не пройдено через те, що мова не підтримується на сервері").reconnectTime(3000));
+                        events.send("Тестування не пройдено через те, що мова не підтримується на сервері");
                         throw e;
                     }
 
-                    // Підраховуємо загальний результат
                     totalScore = passedTests.stream().map(PuzzleData::getScore).reduce(0f, Float::sum);
                     totalScore += halfPassedTests.stream().map(Pair::getSecond).reduce(0f, Float::sum);
                     if (!passedTests.isEmpty() || halfPassedTests.isEmpty()) {
-                        emitter.send(SseEmitter.event().name("message").data("Тести пройдено: " + passedTests.size() + "/" + puzzle.getPuzzleData().size()).reconnectTime(3000));
+                        events.send("Тести пройдено: " + passedTests.size() + "/" + puzzle.getPuzzleData().size());
                     }
                     if (!halfPassedTests.isEmpty()) {
-                        emitter.send(SseEmitter.event().name("message").data("Тести пройдено частково: " + halfPassedTests.size() + "/" + puzzle.getPuzzleData().size()).reconnectTime(3000));
+                        events.send("Тести пройдено частково: " + halfPassedTests.size() + "/" + puzzle.getPuzzleData().size());
                     }
 
-                    // Оновлюємо дані про рішення
-                    thisDecision[0].setCorrect(passedTests.size() == puzzle.getPuzzleData().size());
-                    thisDecision[0].setScore(totalScore);
-                    thisDecision[0].setFinished(true);
-                    decisionRepository.save(thisDecision[0]);
+                    correct = passedTests.size() == puzzle.getPuzzleData().size();
                 } else if (puzzle.getTaskType() == TaskType.FULL_INTERACTIVE) {
                     InteractiveResult result;
                     try {
@@ -333,56 +293,69 @@ public class CodeController {
                     } catch (ContainerException | InteractiveResultParsingException e) {
                         var mapper = containerExceptionMapper.map(e);
                         containerExceptionMapper.act(e, thisDecision[0], puzzle.getChecker());
-                        emitter.send(SseEmitter.event().name("message").data("Тестування не пройдено. " + mapper.message()).reconnectTime(3000));
+                        events.send("Тестування не пройдено. " + mapper.message());
                         throw e;
                     }
 
                     if (result.getMessage() != null && !result.getMessage().isBlank()) {
-                        emitter.send(SseEmitter.event().name("message").data("Повідомлення від вчителя: " + result.getMessage()).reconnectTime(3000));
+                        events.send("Повідомлення від вчителя: " + result.getMessage());
                     }
 
                     containerExceptionMapper.checkInteractiveResult(log, result, puzzle, thisDecision[0], loggedUser);
 
                     totalScore = result.getRealScore(puzzle.getScore());
 
-                    // Оновлюємо дані про рішення
-                    thisDecision[0].setCorrect(totalScore == puzzle.getScore());
-                    thisDecision[0].setScore(totalScore);
-                    thisDecision[0].setFinished(true);
-                    decisionRepository.save(thisDecision[0]);
+                    correct = totalScore == puzzle.getScore();
                 }
 
-                emitter.send(SseEmitter.event().name("message").data("Загальна оцінка: " + DoubleUtils.format(totalScore, 1) + "/" + DoubleUtils.format(puzzle.getScore(), 1)).reconnectTime(3000));
-
-                // Підраховуємо скільки раніше користувачу додавали за цю задачу
-                int maxRatingPlus = Math.round(oldDecisions.stream().map(Decision::getScore).max(Comparator.naturalOrder()).orElse(0.0f));
-
-                // Оновлюємо рейтинг користувача
-                Integer addRating = Math.round(totalScore) - maxRatingPlus;
-                if (addRating > 0) {
-                    loggedUser.setRating(loggedUser.getRating() + addRating);
-                    userRepository.save(loggedUser);
-                    emitter.send(SseEmitter.event().name("message").data("До рейтингу додано: " + addRating).reconnectTime(3000));
-                    emitter.send(SseEmitter.event().name("message").data("Новий рейтинг: " + loggedUser.getRating()).reconnectTime(3000));
+                var rating = decisionService.finish(thisDecision[0], correct, totalScore);
+                persisted = true;
+                events.send("Загальна оцінка: " + DoubleUtils.format(totalScore, 1) + "/" + DoubleUtils.format(puzzle.getScore(), 1));
+                if (rating.added() > 0) {
+                    events.send("До рейтингу додано: " + rating.added());
+                    events.send("Новий рейтинг: " + rating.total());
                 }
-
-                emitter.complete();
-            } catch (IOException e) {
-                decisionRepository.delete(thisDecision[0]);
-                emitter.completeWithError(e);
             } catch (Exception e) {
-                decisionRepository.delete(thisDecision[0]);
-                emitter.complete();
+                if (!persisted) {
+                    decisionRepository.delete(thisDecision[0]);
+                }
                 if (e instanceof ContainerException ce)
                     log.warn(ce.getLogTemplate(), ce.getLogArgs());
                 else
                     log.error("Error while testing: {}", e.getMessage(), e);
             } finally {
-                // Видаляємо завдання з черги
                 compileQueueService.removeFromQueue(thisDecision[0].getId());
+                events.complete();
             }
         });
 
         return emitter;
+    }
+
+    private static final class SubmissionEvents {
+        private final SseEmitter emitter;
+        private boolean disconnected;
+
+        private SubmissionEvents(SseEmitter emitter) {
+            this.emitter = emitter;
+        }
+
+        private void send(String message) {
+            if (disconnected) {
+                return;
+            }
+            try {
+                emitter.send(SseEmitter.event().name("message").data(message).reconnectTime(3000));
+            } catch (IOException | IllegalStateException e) {
+                disconnected = true;
+                log.debug("SSE delivery stopped: {}", e.getMessage());
+            }
+        }
+
+        private void complete() {
+            if (!disconnected) {
+                emitter.complete();
+            }
+        }
     }
 }

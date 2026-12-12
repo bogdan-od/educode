@@ -4,74 +4,45 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-/**
- * Клас, що представляє рішення користувача для задачі.
- * Зберігає код, мову програмування, оцінку та інші параметри рішення.
- */
 @Entity
 @Table(name = "decisions")
 public class Decision {
-    // Унікальний ідентифікатор рішення
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Код рішення та мова програмування
     @Column(columnDefinition = "TEXT")
     private String code;
 
     private String language;
 
-    // Оцінка за рішення
     private Float score;
 
-    // Зв'язок з користувачем, який створив рішення
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // Зв'язок з задачею, для якої створено рішення
     @ManyToOne
     @JoinColumn(name = "puzzle_id", nullable = false)
     private Puzzle puzzle;
 
-    // Час створення рішення
     @Column(nullable = false, columnDefinition = "TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6)")
     private LocalDateTime createdAt;
 
-    // Прапорці стану рішення
     private boolean isFinished, isCorrect;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "homework_id")
     private Homework homework;
 
-    /**
-     * Метод, що автоматично встановлює час створення рішення перед збереженням у базу даних.
-     */
     @PrePersist
     public void prePersist() {
         this.createdAt = LocalDateTime.now();
     }
 
-    /**
-     * Конструктор за замовчуванням для створення порожнього об'єкта рішення.
-     */
     public Decision() {
     }
 
-    /**
-     * Конструктор для створення об'єкта рішення з усіма параметрами.
-     * @param id Унікальний ідентифікатор
-     * @param code Код рішення
-     * @param language Мова програмування
-     * @param score Оцінка
-     * @param user Користувач
-     * @param puzzle Задача
-     * @param createdAt Час створення
-     * @param isFinished Статус завершення
-     * @param isCorrect Статус правильності
-     */
     public Decision(Long id, String code, String language, Float score, User user, Puzzle puzzle, LocalDateTime createdAt, boolean isFinished, boolean isCorrect) {
         this.id = id;
         this.code = code;

@@ -34,7 +34,6 @@ public class ExternalJsonProvider implements StaticJsonProvider {
         }
 
         String json = Files.readString(file.toPath());
-        // ETag — просто метка времени
         String etag = "\"" + lm + "\"";
         var newCached = new CachedJson(json, etag);
         cache.put(name, new CachedJsonWithTs(newCached, lm));

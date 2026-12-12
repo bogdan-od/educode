@@ -23,7 +23,6 @@
     </div>
     <hr>
     <div v-if="checkers && checkers.length > 0" class="pannel">
-        <!-- Pagination controls with previous/next buttons -->
         <div class="pagination">
             <button 
                 class="pagination-btn" 
@@ -40,7 +39,6 @@
             >
                 <i class="fa fa-chevron-right"></i>
             </button>
-            <!-- Items per page selector -->
             <div class="items-per-page">
                 <label for="pageLimitInput">Кількість на сторінці: </label>
                 <input 
@@ -78,7 +76,6 @@ const isLoading = ref(true);
 
 const checkerLanguages = computed(() => store.getters.checkerLanguages || [])
 
-// Fetch paginated list of checkers from backend with language formatting
 const loadCheckers = async () => {
     apiClient.get("/checker/all", {
         params: {
@@ -90,7 +87,6 @@ const loadCheckers = async () => {
             checkers.value = response.data['checkers'];
             hasNextPage.value = response.data['hasNextPage'];
 
-            // Format file sizes and language information for display
             checkers.value.forEach(checker => {
                 checker.size = formatBytes(checker.size);
                 const lang = checkerLanguages.value.find(l => l.server_id == checker.language);
@@ -99,18 +95,16 @@ const loadCheckers = async () => {
 
             isLoading.value = false;
 
-            // If current page is empty and not first page, redirect to first page
             if (checkers.value.length == 0 && page.value != 1) {
                 router.push("/checkers");
             }
         }
     }).catch(err => {
         console.error(err);
-        error.value = "Нажаль, ми не змогли загрузити checker'и - сталася помилка";        
+        error.value = "На жаль, ми не змогли завантажити checker'и - сталася помилка";        
     });
 }
 
-// Converts bytes to human-readable format (B, KB, MB, GB, etc.)
 const formatBytes = (bytes, decimals = 2) => {
   if (bytes === 0) return '0 B';
   if (!isFinite(bytes) || bytes < 0) return String(bytes);
@@ -124,7 +118,6 @@ const formatBytes = (bytes, decimals = 2) => {
   return `${normalized} ${units[i]}`;
 }
 
-// Reload checkers when pagination page changes
 watch(page, async (newVal) => {
     await loadCheckers();
 }, { immediate: true })
@@ -182,14 +175,12 @@ onMounted(async () => {
             padding: 5px;
             transition: background-color 0.2s ease-in-out;
 
-            // Remove spinner buttons for Chrome, Safari, Edge, Opera
             &::-webkit-outer-spin-button,
             &::-webkit-inner-spin-button {
                 -webkit-appearance: none;
                 margin: 0;
             }
             
-            // Remove spinner buttons for Firefox
             &[type="number"] {
                 -moz-appearance: textfield;
                 appearance: textfield;

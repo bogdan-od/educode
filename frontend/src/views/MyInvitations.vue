@@ -3,7 +3,6 @@
     <p>Тут відображаються персональні запрошення, надіслані вам безпосередньо.</p>
     <hr>
 
-    <!-- Лоадер первой загрузки -->
     <div v-if="loading && currentPage === 1"><Preloader /></div>
     
     <div v-else-if="error" class="error-message">{{ error }}</div>
@@ -72,7 +71,6 @@
         </div>
     </div>
 
-    <!-- Кнопка пагинации -->
     <div class="pagination" v-if="!loading && (hasNext || loadingMore)">
         <button @click="loadMore" :disabled="!hasNext || loadingMore" class="load-more-btn">
             <Preloader v-if="loadingMore" :scale="0.5" />
@@ -80,7 +78,6 @@
         </button>
     </div>
 
-    <!-- ROLE INFO MODAL -->
     <RoleInfoModal v-model:visible="isRoleModalVisible" :roleName="selectedRoleName" />
 </template>
 
@@ -89,7 +86,7 @@ import { ref, onMounted } from 'vue';
 import apiClient from '@/axios';
 import Preloader from '@/components/Preloader.vue';
 import LinkBtn from '@/components/LinkBtn.vue';
-import RoleInfoModal from '@/components/RoleInfoModal.vue'; // ИМПОРТ МОДАЛКИ
+import RoleInfoModal from '@/components/RoleInfoModal.vue';
 import { handleApiError } from '@/services/errorHandler.js';
 
 const invitations = ref([]);
@@ -97,11 +94,9 @@ const loading = ref(true);
 const loadingMore = ref(false);
 const error = ref('');
 
-// State пагинации
 const currentPage = ref(1);
 const hasNext = ref(false);
 
-// --- ROLE MODAL STATE ---
 const isRoleModalVisible = ref(false);
 const selectedRoleName = ref(null);
 
@@ -109,7 +104,6 @@ const showRoleInfo = (roleName) => {
     selectedRoleName.value = roleName;
     isRoleModalVisible.value = true;
 };
-// --- END ROLE MODAL ---
 
 const fetchMyInvitations = async (page = 1) => {
     if (page === 1) {
@@ -328,7 +322,7 @@ p {
         padding: 2px 8px;
         border-radius: 4px;
         font-size: 0.85em;
-        cursor: pointer; // Кликабельно
+        cursor: pointer;
         transition: background-color 0.2s ease;
 
         &:hover {

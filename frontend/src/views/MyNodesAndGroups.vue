@@ -14,7 +14,6 @@
                 <h3>{{ item.title }}</h3>
                 <p>{{ item.description }}</p>
                 <div class="roles">
-                    <!-- РОЛИ ТЕПЕРЬ КЛИКАБЕЛЬНЫ -->
                     <span 
                         v-for="role in item.roles" 
                         :key="role.name" 
@@ -44,7 +43,6 @@
         </div>
     </div>
     
-    <!-- PAGINATION -->
     <div class="pagination" v-if="!loading && (hasNext || loadingMore)">
         <button @click="loadMore" :disabled="!hasNext || loadingMore" class="load-more-btn">
             <Preloader v-if="loadingMore" :scale="0.5" />
@@ -52,7 +50,6 @@
         </button>
     </div>
 
-    <!-- ROLE INFO MODAL -->
     <RoleInfoModal v-model:visible="isRoleModalVisible" :roleName="selectedRoleName" />
 </template>
 
@@ -62,7 +59,7 @@ import { useStore } from 'vuex';
 import apiClient from '@/axios';
 import Preloader from '@/components/Preloader.vue';
 import LinkBtn from '@/components/LinkBtn.vue';
-import RoleInfoModal from '@/components/RoleInfoModal.vue'; // ИМПОРТ МОДАЛКИ
+import RoleInfoModal from '@/components/RoleInfoModal.vue';
 import { handleApiError } from '@/services/errorHandler';
 import { showQuestionModal } from '@/services/modalService';
 
@@ -73,12 +70,9 @@ const loadingMore = ref(false);
 const error = ref('');
 const currentUserId = computed(() => store.getters.getCurrentUserId);
 
-// --- PAGINATION STATE ---
 const currentPage = ref(1);
 const hasNext = ref(false);
-// --- END PAGINATION ---
 
-// --- ROLE MODAL STATE ---
 const isRoleModalVisible = ref(false);
 const selectedRoleName = ref(null);
 
@@ -86,7 +80,6 @@ const showRoleInfo = (roleName) => {
     selectedRoleName.value = roleName;
     isRoleModalVisible.value = true;
 };
-// --- END ROLE MODAL ---
 
 const fetchItems = async (page = 1) => {
     if (!currentUserId.value) {
@@ -106,7 +99,7 @@ const fetchItems = async (page = 1) => {
         const response = await apiClient.get(`/tree-node/my-memberships`, {
             params: {
                 page: page,
-                limit: 10 // Page size
+                limit: 10
             }
         });
         
@@ -117,7 +110,7 @@ const fetchItems = async (page = 1) => {
                 treeNodeId: item.treeNodeId,
                 title: item.title,
                 description: item.description,
-                roles: item.roles, // item.roles - это Set<RoleDTO>
+                roles: item.roles, // item.roles - це Set<RoleDTO>
                 type: item.type.toLowerCase(),
                 canLeave: item.canLeave
             }));
@@ -239,10 +232,10 @@ p {
     border-radius: 5px; 
     font-size: 0.8em; 
     font-weight: 600;
-    cursor: pointer; // ДОБАВЛЕНО
-    transition: background-color 0.2s ease; // ДОБАВЛЕНО
+    cursor: pointer;
+    transition: background-color 0.2s ease;
 
-    &:hover { // ДОБАВЛЕНО
+    &:hover {
         background-color: var(--info-color);
     }
 }

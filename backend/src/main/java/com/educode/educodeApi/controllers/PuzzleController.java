@@ -38,9 +38,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Контролер для управління завданнями
- */
 @RestController
 @RequestMapping("/api/puzzles")
 public class PuzzleController {
@@ -76,11 +73,6 @@ public class PuzzleController {
         this.groupService = groupService;
     }
 
-    /**
-     * Додає нове завдання до системи
-     * @param puzzleDTO об'єкт завдання для додавання
-     * @return відповідь з результатом операції
-     */
     @PostMapping("/add")
     public ResponseEntity<Map<String, Object>> addPuzzle(@RequestBody PuzzleCreateDTO puzzleDTO) {
         Map<String, Object> response = new HashMap<>();
@@ -88,13 +80,12 @@ public class PuzzleController {
 
         log.debug("Someone is trying to create puzzle");
 
-        // Перевірка авторизації користувача
         if (loggedUser == null)
             return ResponseEntity.status(401).build();
         else if (!loggedUser.hasPermission(PermissionType.CREATE_PUZZLES))
             return ResponseEntity.status(403).build();
         else if (!loggedUser.hasPermission(PermissionType.PUBLISH_PUZZLE) && puzzleDTO.getVisible())
-            throw new ForbiddenError("Ви не можете створити видиму глобальну задачу, в вас недостатньо прав");
+            throw new ForbiddenError("Ви не можете створити видиму глобальну задачу, у вас недостатньо прав");
 
         log.atInfo().addArgument(loggedUser::getId)
                 .addArgument(loggedUser::getLogin)
@@ -111,7 +102,6 @@ public class PuzzleController {
 
         Ref<Checker> checker = new Ref<>();
 
-        // Розрахунок загального балу за завдання
         if (puzzleDTO.getTaskType() == TaskType.NON_INTERACTIVE || puzzleDTO.getTaskType() == TaskType.OUTPUT_CHECKING) {
             if (puzzleDTO.getPuzzleData() == null || puzzleDTO.getPuzzleData().size() < 2) {
                 throw new BadRequestError(
@@ -204,7 +194,6 @@ public class PuzzleController {
             }
         }
 
-        // Валідація даних завдання
         ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
         Validator validator = factory.getValidator();
         Set<ConstraintViolation<PuzzleCreateDTO>> violations = validator.validate(puzzleDTO);
@@ -217,8 +206,6 @@ public class PuzzleController {
             return ResponseEntity.status(400).body(response);
         }
 
-        // Збереження завдання та його даних
-
         Puzzle puzzle = puzzleMapper.fromCreateDTO(puzzleDTO, loggedUser, checker.get());
         puzzleRepository.save(puzzle);
 
@@ -227,14 +214,6 @@ public class PuzzleController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Отримує список всіх завдань з пагінацією та сортуванням
-     * @param page номер сторінки
-     * @param limit кількість елементів на сторінці
-     * @param sortBy поле для сортування
-     * @param sortOrder напрямок сортування
-     * @return список завдань та інформація про пагінацію
-     */
     @GetMapping("/all")
     public ResponseEntity<Map<String, Object>> getAllPuzzles(@RequestParam Integer page, @RequestParam Integer limit, @RequestParam String sortBy, @RequestParam String sortOrder) {
         log.debug("Fetching all visible puzzles. Page: {}, Limit: {}, SortBy: {}, SortOrder: {}", page, limit, sortBy, sortOrder);
@@ -244,7 +223,6 @@ public class PuzzleController {
         Page<Puzzle> puzzlePage;
         Sort.Direction direction = Objects.equals(sortOrder, "asc") ? Sort.Direction.ASC : Sort.Direction.DESC;
 
-        // Перевірка допустимих полів для сортування
         List<String> sortValues = Arrays.asList("id", "title", "description", "content", "timeLimit", "score");
 
         if (sortValues.contains(sortBy)) {
@@ -262,17 +240,12 @@ public class PuzzleController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Отримує деталі конкретного завдання за його ідентифікатором
-     * @param id ідентифікатор завдання
-     * @return деталі завдання та рішення, якщо користувач є автором
-     */
     @Transactional
     @GetMapping("/get/{id}")
     public ResponseEntity<PuzzleDTO> getPuzzle(
             @PathVariable Long id,
             @RequestParam(name = "homeworkId", required = false) Long homeworkId,
-            @RequestParam(name = "treeNodeId", required = false) Long treeNodeId) { // ИЗМЕНЕНО: теперь treeNodeId вместо groupId/nodeId
+            @RequestParam(name = "treeNodeId", required = false) Long treeNodeId) {
 
         Puzzle puzzle = puzzleRepository.findById(id).orElse(null);
 
@@ -292,22 +265,19 @@ public class PuzzleController {
             Homework homework = homeworkRepository.findById(homeworkId).orElse(null);
 
             if (homework != null && Objects.equals(homework.getPuzzleId(), id)) {
-                TreeNode homeworkTreeNode = homework.getGroup().getTreeNode(); // Group теперь имеет TreeNode
+                TreeNode homeworkTreeNode = homework.getGroup().getTreeNode();
 
                 if (treeNodeService.isMember(homeworkTreeNode, loggedUser)) {
                     puzzleDTO.setEnabled(!homework.isDeadlinePassed());
                     isPuzzleVisible = resourceService.isPuzzleAccessible(homeworkTreeNode, puzzle) || isPuzzleVisible;
                 } else {
-                    // Пользователь не участник группы, к которой относится ДЗ
                     throw new NotFoundError();
                 }
             } else {
-                // ID ДЗ не совпадает с ID задачи
                 throw new NotFoundError();
             }
         }
 
-        // ОБНОВЛЕНО: работа через TreeNode
         if (treeNodeId != null) {
             log.debug("TreeNode context provided: {}", treeNodeId);
             TreeNode treeNode = treeNodeService.findById(treeNodeId);
@@ -315,7 +285,6 @@ public class PuzzleController {
             if (treeNode != null && treeNodeService.isMember(treeNode, loggedUser)) {
                 isPuzzleVisible = resourceService.isPuzzleAccessible(treeNode, puzzle) || isPuzzleVisible;
             } else {
-                // Пользователь не участник узла
                 throw new NotFoundError();
             }
         }
@@ -361,7 +330,6 @@ public class PuzzleController {
     public ResponseEntity<Map<String, String>> editPuzzle(@PathVariable Long id, @RequestBody @Valid PuzzleUpdateDTO puzzleUpdateDTO) {
         User loggedUser = userService.getAuthUser();
 
-        // Перевірка авторизації користувача
         if (loggedUser == null)
             return ResponseEntity.status(401).build();
 
@@ -467,9 +435,6 @@ public class PuzzleController {
         } else if (!puzzleUpdateDTO.getVisible() && original.getVisible()) {
             Set<Homework> homeworks = homeworkRepository.findByPuzzleAndDeadlineAfterNow(original);
 
-            original.setVisible(false);
-            puzzleRepository.save(original);
-
             for (Homework homework : homeworks) {
                 if (!resourceService.isPuzzleAccessible(homework.getGroup().getTreeNode(), original)) {
                     throw new BadRequestError("Ви не можете зробити цю задачу невидимою, " +
@@ -490,7 +455,6 @@ public class PuzzleController {
     public ResponseEntity<Map<String, String>> deletePuzzle(@PathVariable Long id) {
         User loggedUser = userService.getAuthUser();
 
-        // Перевірка авторизації користувача
         if (loggedUser == null)
             return ResponseEntity.status(401).build();
 
@@ -552,10 +516,6 @@ public class PuzzleController {
         return ResponseEntity.ok(Map.of("message", "deleted"));
     }
 
-
-    /**
-     * Зробити задачу невидимою (адміністративна функція)
-     */
     @PutMapping("/{puzzleId}/make-invisible")
     public ResponseEntity<Map<String, Object>> makePuzzleInvisible(@PathVariable Long puzzleId) {
         User authUser = userService.getAuthUserElseThrow();
@@ -568,13 +528,11 @@ public class PuzzleController {
         log.info("Admin {} @{} setting puzzle id={} visibility to FALSE. Current: {}",
                 authUser.getId(), authUser.getLogin(), puzzleId, puzzle.getVisible());
 
-        // Перевіряємо глобальне право
         if (!authUser.hasPermission(PermissionType.MAKE_PUZZLE_INVISIBLE)) {
             throw new ForbiddenError("Вам не дозволено робити задачі невидимими");
         }
 
         // Автор не може зробити свою задачу невидимою через цей ендпоінт
-        // (це адміністративна функція для модерації)
         if (puzzle.getUser().getId().equals(authUser.getId())) {
             throw new BadRequestError("Використовуйте звичайний ендпоінт редагування для своїх задач");
         }
@@ -594,9 +552,6 @@ public class PuzzleController {
         ));
     }
 
-    /**
-     * Зробити задачу видимою знову (адміністративна функція)
-     */
     @PutMapping("/{puzzleId}/make-visible")
     public ResponseEntity<Map<String, Object>> makePuzzleVisible(@PathVariable Long puzzleId) {
         User authUser = userService.getAuthUserElseThrow();
@@ -609,13 +564,11 @@ public class PuzzleController {
         log.info("Admin {} @{} setting puzzle id={} visibility to TRUE. Current: {}",
                 authUser.getId(), authUser.getLogin(), puzzleId, puzzle.getVisible());
 
-        // Перевіряємо глобальне право MAKE_PUZZLE_VISIBLE
         if (!authUser.hasPermission(PermissionType.MAKE_PUZZLE_VISIBLE)) {
             throw new ForbiddenError("Вам не дозволено публікувати задачі");
         }
 
         // Автор не може зробити свою задачу видимою через цей ендпоінт
-        // (це адміністративна функція для модерації)
         if (puzzle.getUser().getId().equals(authUser.getId())) {
             throw new BadRequestError("Використовуйте звичайний ендпоінт редагування для своїх задач");
         }
@@ -634,16 +587,12 @@ public class PuzzleController {
         ));
     }
 
-    /**
-     * Пошук задач за запитом з урахуванням видимості
-     * GET /api/puzzles/search?q=...&page=1&limit=20&groupId=...&nodeId=...
-     */
     @GetMapping("/autocomplete")
     public ResponseEntity<List<Map<String, String>>> searchPuzzles(
             @RequestParam String q,
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "20") Integer limit,
-            @RequestParam(required = false) Long treeNodeId) { // ИЗМЕНЕНО: один treeNodeId вместо groupId/nodeId
+            @RequestParam(required = false) Long treeNodeId) {
 
         User authUser = userService.getAuthUserElseThrow();
         page = PaginationUtils.validatePage(page);
@@ -653,14 +602,12 @@ public class PuzzleController {
 
         TreeNode treeNode = null;
 
-        // ОБНОВЛЕНО: единая логика для любого TreeNode
         if (treeNodeId != null) {
             treeNode = treeNodeService.findById(treeNodeId);
             if (treeNode == null) {
                 throw new BadRequestError("Не знайдено вузол за таким id");
             }
 
-            // Проверяем доступ
             if (!treeNodeService.isMember(treeNode, authUser) &&
                     !treeNodeService.hasPermission(treeNode, authUser, PermissionType.VIEW_NODE_MEMBERS)) {
                 throw new ForbiddenError("Вам не дозволено переглядати задачі цього вузла");
@@ -670,7 +617,6 @@ public class PuzzleController {
         Page<Puzzle> puzzlesPage;
 
         if (treeNode != null) {
-            // Поиск в контексте TreeNode
             log.trace("Searching in treeNodeId={}", treeNodeId);
             puzzlesPage = puzzleRepository.searchInTreeNode(
                     q.toLowerCase(),
@@ -679,7 +625,6 @@ public class PuzzleController {
                     PageRequest.of(page, limit, Sort.by(Sort.Direction.DESC, "id"))
             );
         } else {
-            // Глобальный поиск
             log.trace("Searching globally");
             puzzlesPage = puzzleRepository.searchGlobal(
                     q.toLowerCase(),

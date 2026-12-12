@@ -8,9 +8,6 @@ import com.educode.educodeApi.models.User;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Клас для передачі даних користувача
- */
 public class UserDTO {
     private Long id;
 
@@ -24,22 +21,9 @@ public class UserDTO {
 
     List<PuzzleDTO> puzzles = new ArrayList<>();
 
-    /**
-      * Конструктор за замовчуванням для створення порожнього об'єкту UserDTO
-      */
     public UserDTO() {
     }
 
-    /**
-      * Створює новий об'єкт UserDTO з усіма можливими параметрами
-      * @param name ім'я користувача
-      * @param login логін користувача
-      * @param email електронна пошта користувача
-      * @param rating рейтинг користувача
-      * @param sessions список сесій користувача
-      * @param decisions список рішень користувача
-      * @param puzzles набір головоломок користувача
-      */
     public UserDTO(Long id, String name, String login, String email, Integer rating, List<SessionDTO> sessions, List<DecisionDTO> decisions, List<PuzzleDTO> puzzles) {
         this.id = id;
         this.name = name;
@@ -47,19 +31,10 @@ public class UserDTO {
         this.email = email;
         this.rating = rating;
         this.sessions = sessions;
-        // Перетворення рішень в DTO та сортування за спаданням ID
         this.decisions = decisions;
-        // Перетворення задач в DTO та сортування за спаданням ID
         this.puzzles = puzzles;
     }
 
-    /**
-      * Створює новий об'єкт UserDTO з базовими параметрами
-      * @param name ім'я користувача
-      * @param login логін користувача
-      * @param email електронна пошта користувача
-      * @param rating рейтинг користувача
-      */
     public UserDTO(Long id, String name, String login, String email, Integer rating) {
         this.id = id;
         this.name = name;
@@ -68,10 +43,6 @@ public class UserDTO {
         this.rating = rating;
     }
 
-    /**
-      * Створює новий об'єкт UserDTO на основі сутності User
-      * @param user об'єкт користувача з бази даних
-      */
     public UserDTO(User user) {
         this.name = user.getName();
         this.login = user.getLogin();

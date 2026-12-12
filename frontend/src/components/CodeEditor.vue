@@ -1,31 +1,25 @@
 <template>
     <div class="editor-container">
-        <!-- Панель інструментів редактора -->
         <div class="editor-header">
             <div class="left">
-                <!-- Вибір мови програмування -->
                 <select @change="onLanguageChange">
                     <option v-for="lang in programmingLanguages" :key="lang.server_id" :value="lang.server_id" :selected="lang.server_id === selectedServerLanguage">
                         {{ lang.name }} ({{ lang.version }})
                     </option>
                 </select>
-                <!-- Завантаження файлу з кодом -->
                 <input type="file" id="uploadCode" @change="onFileUpload" accept="*/*">
-                <label for="uploadCode"><i class="fa-regular fa-folder-open"></i> Завантажити код з комп'ютеру</label>
+                <label for="uploadCode"><i class="fa-regular fa-folder-open"></i> Завантажити код з комп'ютера</label>
             </div>
             <div class="right">
-                <!-- Кнопки керування -->
                 <button @click="executeCode" class="run-btn"><i class="fa-solid fa-person-running"></i> Запустити</button>
                 <button @click="testCode" class="test-btn"><i class="fa-solid fa-microscope"></i> Тестувати</button>
             </div>
         </div>
         
-        <!-- Monaco Editor контейнер -->
         <div ref="editorContainer" class="monaco-editor" :class="{'loading': monacoLoading}">
             <Preloader v-if="monacoLoading" />
         </div>
 
-        <!-- Текстовий редактор коду -->
         <!-- <textarea 
             v-model="userCode" 
             spellcheck="false" 
@@ -34,9 +28,7 @@
             ref="editorContainer"
         ></textarea> -->
         
-        <!-- Панель результатів -->
         <div class="panel-toggle">
-            <!-- Перемикачі між різними режимами відображення -->
             <div class="toggle-buttons">
                 <button @click="activePanel = 'input'" :class="{ active: activePanel === 'input' }">
                     <i class="fa-solid fa-keyboard"></i> Input
@@ -49,20 +41,16 @@
                 </button>
             </div>
             
-            <!-- Вміст панелей -->
             <div class="panel-content">
-                <!-- Панель вхідних даних -->
                 <div v-if="activePanel === 'input'" class="input-panel">
                     <h4>Вхідні дані</h4>
                     <textarea v-model="inputData" placeholder="Вхідні дані..."></textarea>
                 </div>
-                <!-- Панель вихідних даних -->
                 <div v-if="activePanel === 'output'" class="output-panel">
                     <h4>Вихідні дані</h4>
                     <pre>{{ outputData }}</pre>
                     <Preloader bg="var(--weak-color)" v-if="outputLoading"/>
                 </div>
-                <!-- Панель результатів тестування -->
                 <div v-if="activePanel === 'test'" class="test-panel">
                     <h4>Тести</h4>
                     <div class="testOutputBlock">
@@ -83,7 +71,6 @@ import { fetchEventSource } from '@microsoft/fetch-event-source'
 import apiClient from '@/axios'
 import Preloader from '@/components/Preloader.vue'
 
-// Пропси
 const props = defineProps({
     puzzleId: {
         type: [String, Number],
@@ -99,14 +86,11 @@ const props = defineProps({
     }
 })
 
-// Емітери
 const emit = defineEmits(['error', 'success'])
 
-// Композабли
 const store = useStore()
 const route = useRoute()
 
-// Реактивні дані
 const activePanel = ref('input')
 const outputData = ref('')
 const selectedServerLanguage = ref('')
@@ -118,26 +102,22 @@ const editorContainer = ref(null)
 const watchSelectedServerLanguage = ref(true)
 const monacoLoading = ref(true);
 
-// Monaco Editor
 let editor = null
 
-// Обчислювані властивості
 const programmingLanguages = computed(() => store.getters.programmingLanguages)
 const defaultCodeExamples = computed(() => store.getters.defaultCodeExamples)
 const themeMode = computed(() => store.getters.getThemeMode)
 
-// Получение Monaco языка по server_id
 const getMonacoLanguage = (serverId) => {
     const language = programmingLanguages.value.find(lang => lang.server_id == serverId) || {monaco_editor_language: 'plaintext'}
     return language.monaco_editor_language|| 'plaintext'
 }
 
 let monaco = null;
-// Инициализация Monaco Editor
 const initializeMonaco = async () => {
     if (!editorContainer.value) return
 
-    // Ленивая загрузка Monaco только при первом использовании
+    // Відкладене завантаження Monaco лише при першому використанні
     if (monaco == null) {  
         monaco = await import('monaco-editor')
     }
@@ -152,26 +132,26 @@ const initializeMonaco = async () => {
         language: 'plaintext',
         theme: themeMode.value == 'dark' ? 'vs-dark' : 'vs',
         automaticLayout: true,
-        minimap: { enabled: false }, // Отключаем миникарту
+        minimap: { enabled: false },
         scrollBeyondLastLine: false,
         wordWrap: 'on',
         fontSize: 12,
         fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'Monaco', 'Courier New', monospace",
-        fontLigatures: true, // Включаем лигатуры для современных моноширинных шрифтов
+        fontLigatures: true,
         lineNumbers: 'on',
         roundedSelection: false,
         scrollbar: {
-            vertical: 'auto', // Показываем только при необходимости
+            vertical: 'auto',
             horizontal: 'auto'
         },
         folding: true,
         lineNumbersMinChars: 3,
-        glyphMargin: false, // Убираем левый отступ
+        glyphMargin: false,
         overviewRulerLanes: 0,
         hideCursorInOverviewRuler: true,
         overviewRulerBorder: false,
-        renderLineHighlight: 'line', // Упрощенная подсветка строки
-        contextmenu: false, // Отключаем контекстное меню (можно включить если нужно)
+        renderLineHighlight: 'line',
+        contextmenu: false,
         quickSuggestions: {
             other: true,
             comments: false,
@@ -179,25 +159,21 @@ const initializeMonaco = async () => {
         }
     })
 
-    // Обработчик изменений
     editor.onDidChangeModelContent(() => {
         updateEditorInfo()
     })
 }
 
-// Получение кода из редактора
 const getUserCode = () => {
     return editor ? editor.getValue() : ''
 }
 
-// Установка кода в редактор
 const setUserCode = (code) => {
     if (editor) {
         editor.setValue(code)
     }
 }
 
-// Установка языка в редактор
 const setEditorLanguage = async (language) => {
     if (editor) {
         const monaco = await import('monaco-editor')
@@ -206,7 +182,6 @@ const setEditorLanguage = async (language) => {
     }
 }
 
-// Спостерігачі
 watch(selectedServerLanguage, () => {
     if (watchSelectedServerLanguage.value) {
         const code = defaultCodeExamples.value[selectedServerLanguage.value] ?? ''
@@ -223,10 +198,9 @@ watch(themeMode, () => {
     initializeEditor();
 })
 
-// Методы
 const updateEditorInfo = () => {
     if (props.puzzleId) {
-        localStorage.setItem(`puzzle-${props.puzzleId}`, JSON.stringify({
+        localStorage.setItem(`puzzle-${store.getters.getCurrentUsername}-${props.puzzleId}`, JSON.stringify({
             'language': selectedServerLanguage.value,
             'code': getUserCode(),
         }))
@@ -265,7 +239,7 @@ const testCode = () => {
     setTimeout(() => ctrl.abort(), 60000)
     testLoading.value = true
 
-    fetchEventSource(`${process.env.VUA_APP_API_URL}/code/test`, {
+    fetchEventSource(`${process.env.VUE_APP_API_URL}/code/test`, {
         method: 'POST',
         headers: {
             'Authorization': 'Bearer ' + store.getters.getAccessToken,
@@ -316,7 +290,7 @@ const onFileUpload = async (event) => {
             const reader = new FileReader()
             
             reader.onload = () => resolve(reader.result)
-            reader.onerror = () => reject(new Error('Помилка при считуванні файлу'))
+            reader.onerror = () => reject(new Error('Помилка при зчитуванні файлу'))
             
             reader.readAsText(file)
         })
@@ -329,17 +303,13 @@ const onFileUpload = async (event) => {
     }
 }
 
-// Ініціалізація редактора
 const initializeEditor = async () => {
     if (!programmingLanguages.value || !defaultCodeExamples.value) return
     
-    // Відновлення збережених даних з локального сховища
-    const savedData = localStorage.getItem(`puzzle-${props.puzzleId}`)
+    const savedData = localStorage.getItem(`puzzle-${store.getters.getCurrentUsername}-${props.puzzleId}`)
 
-    // Ждем инициализации Monaco Editor, если он еще не готов
     if (!editor) {
         await nextTick()
-        // Если редактор все еще не готов, ждем его инициализации
         while (!editor) {
             await new Promise(resolve => setTimeout(resolve, 50))
         }
@@ -359,10 +329,7 @@ const initializeEditor = async () => {
     }
 }
 
-// Lifecycle hooks
 onMounted(() => {
-    console.log('Base URL:', window.location.origin);
-  console.log('Current publicPath:', __webpack_public_path__);
     nextTick(() => {
         initializeMonaco()
     })
@@ -374,14 +341,12 @@ onBeforeUnmount(() => {
     }
 })
 
-// Экспорт методов
 defineExpose({
     initializeEditor
 })
 </script>
 
 <style lang="scss" scoped>
-/* Стили только для Monaco Editor */
 .monaco-editor {
     flex: 1;
     border: 1px solid var(--border-color, #ccc);
@@ -390,7 +355,6 @@ defineExpose({
     padding-top: 10px;
 }
 
-/* Импортируем популярные моноширинные шрифты для программирования */
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 .monaco-editor {
@@ -401,10 +365,9 @@ defineExpose({
     }
 }
 
-/* Кастомные стили для Monaco Editor */
 .monaco-editor :deep(.monaco-editor) :not(.codicon[class*="codicon-"]) {
     font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'SF Mono', 'Consolas', 'Monaco', 'Liberation Mono', 'Courier New', monospace;
-    font-feature-settings: 'liga', 'calt'; /* Включаем лигатуры */
+    font-feature-settings: 'liga', 'calt';
     font-variant-ligatures: common-ligatures;
     font-size: 14px;
 
@@ -413,7 +376,6 @@ defineExpose({
     }
 }
 
-/* Улучшенная прозрачность для автокомплита */
 .monaco-editor :deep(.suggest-widget) {
     backdrop-filter: blur(8px);
     background-color: rgba(30, 30, 30, 0.95) !important;
@@ -422,29 +384,24 @@ defineExpose({
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
-/* Стилизация номеров строк */
 .monaco-editor :deep(.line-numbers) {
     color: rgba(255, 255, 255, 0.4) !important;
     font-weight: 400;
 }
 
-/* Активная строка */
 .monaco-editor :deep(.current-line) {
     background-color: rgba(255, 255, 255, 0.04) !important;
 }
 
-/* Курсор */
 .monaco-editor :deep(.cursor) {
     background-color: #ffffff !important;
     width: 2px !important;
 }
 
-/* Выделение */
 .monaco-editor :deep(.selected-text) {
     background-color: rgba(64, 128, 255, 0.3) !important;
 }
 
-/* Скроллбары */
 .monaco-editor :deep(.monaco-scrollable-element > .scrollbar) {
     background-color: transparent !important;
 }
@@ -458,7 +415,6 @@ defineExpose({
     background-color: rgba(255, 255, 255, 0.3) !important;
 }
 
-/* Фолдинг (свертывание кода) */
 .monaco-editor :deep(.folding-decoration) {
     color: rgba(255, 255, 255, 0.5) !important;
 }
@@ -467,7 +423,6 @@ defineExpose({
     color: rgba(255, 255, 255, 0.8) !important;
 }
 
-/* Подсказки при наведении */
 .monaco-editor :deep(.monaco-hover) {
     backdrop-filter: blur(8px);
     background-color: rgba(30, 30, 30, 0.95) !important;
@@ -476,7 +431,6 @@ defineExpose({
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
-/* Стилі для редактора коду */
 /*#codeEditor {
     height: 300px;
     width: 100%;
@@ -509,7 +463,6 @@ select {
     }
 }
 
-/* Шапка редактора коду */
 .editor-header {
     display: flex;
     justify-content: space-between;
@@ -520,14 +473,12 @@ select {
     gap: 10px;
     flex-direction: column;
 
-    /* Права частина шапки */
     .right {
         *:not(:last-child) {
             margin-right: 10px;
         }
     }
 
-    /* Стилі для завантаження файлів */
     input[type="file"] {
         display: none;
     }
@@ -547,7 +498,6 @@ select {
         background-color: var(--weak-color);
     }
 
-    /* Кнопки запуску та тестування */
     button.run-btn, button.test-btn {
         background-color: var(--weak-color);
         border: none;
@@ -559,9 +509,7 @@ select {
     }
 }
 
-/* Панель перемикання між вхідними/вихідними даними та тестами */
 .panel-toggle {
-    /* Кнопки перемикання */
     .toggle-buttons {
         display: flex;
         justify-content: start;
@@ -593,7 +541,6 @@ select {
         }
     }
     
-    /* Вміст панелей */
     .panel-content {
         background-color: var(--weak-color);
         border-radius: 5px;

@@ -4,9 +4,6 @@ import com.educode.educodeApi.models.Session;
 
 import java.time.LocalDateTime;
 
-/**
- * DTO клас для передачі даних про сесію користувача
- */
 public class SessionDTO {
     private Long id;
     private String deviceName, deviceIP, deviceType;
@@ -15,21 +12,9 @@ public class SessionDTO {
 
     LocalDateTime createdAt;
 
-    /**
-     * Конструктор за замовчуванням для створення порожнього об'єкту SessionDTO
-     */
     public SessionDTO() {
     }
 
-    /**
-     * Конструктор для створення об'єкту SessionDTO з усіма необхідними параметрами
-     * @param id Унікальний ідентифікатор сесії
-     * @param deviceName Назва пристрою
-     * @param deviceIP IP-адреса пристрою
-     * @param deviceType Тип пристрою
-     * @param createdAt Час створення сесії
-     * @param currentSession Прапорець поточної сесії
-     */
     public SessionDTO(Long id, String deviceName, String deviceIP, String deviceType, LocalDateTime createdAt, boolean currentSession) {
         this.id = id;
         this.deviceName = deviceName;
@@ -39,11 +24,6 @@ public class SessionDTO {
         this.currentSession = currentSession;
     }
 
-    /**
-     * Конструктор для створення об'єкту SessionDTO на основі моделі Session
-     * @param session Об'єкт сесії з бази даних
-     * @param accessTokenString Токен доступу для порівняння з поточною сесією
-     */
     public SessionDTO(Session session, String accessTokenString) {
         this.id = session.getId();
         this.deviceName = session.getDeviceName();

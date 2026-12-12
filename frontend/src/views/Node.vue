@@ -1,7 +1,6 @@
 <template>
     <div v-if="loading"><Preloader/></div>
     <div v-if="!loading && node" class="node-page">
-        <!-- BREADCRUMBS -->
         <BreadcrumbNavigation :homeRoute="{ name: 'Оглядач вузлів', to: '/nodes' }" :crumbs="breadcrumbs"/>
 
         <div class="header">
@@ -24,10 +23,8 @@
         <p class="description">{{ node.description }}</p>
         <hr>
         
-        <!-- LAZY LOADED CONTENT TABS -->
         <SegmentedControl :options="contentTabs" v-model="activeView" />
 
-        <!-- PUZZLES SECTION -->
         <div v-if="activeView === 'puzzles'" class="content-section">
              <div class="section-header">
                 <h2>Задачі вузла</h2>
@@ -65,8 +62,8 @@ import apiClient from '@/axios';
 import Preloader from '@/components/Preloader.vue';
 import LinkBtn from '@/components/LinkBtn.vue';
 import ApiSearchSelector from '@/components/ApiSearchSelector.vue';
-import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue'; // IMPORT BREADCRUMBS
-import SegmentedControl from '@/components/SegmentedControl.vue'; // IMPORT SEGMENTED CONTROL
+import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue';
+import SegmentedControl from '@/components/SegmentedControl.vue';
 import { handleApiError } from '@/services/errorHandler.js';
 import { showQuestionModal } from '@/services/modalService.js';
 import { hasPermission, clearPermissionCache } from '@/services/permissionService.js';
@@ -82,18 +79,14 @@ const contentLoading = ref(false);
 const puzzleToAssign = ref(null);
 const breadcrumbs = ref([]);
 
-// --- REFACTORED FOR LAZY LOADING ---
 const activeView = ref(null); // 'puzzles' or null
 const contentTabs = [
     { label: 'Задачі', value: 'puzzles', icon: 'fa-solid fa-puzzle-piece' }
 ];
 
-// Puzzles state
 const puzzles = ref([]);
 const puzzlePage = ref(1);
 const puzzleHasNext = ref(false);
-// --- END REFACTOR ---
-
 
 const canEdit = ref(false), canManageUsers = ref(false), canInvite = ref(false);
 const canAssignPuzzle = ref(false), canDeletePuzzle = ref(false);
@@ -116,12 +109,10 @@ const fetchNodeAndPath = async () => {
         const response = await apiClient.get(`/node/${nodeId.value}`);
         node.value = response.data;
         
-        // Fetch path for breadcrumbs
         const pathRes = await apiClient.get(`/tree-node/${node.value.treeNodeId}/path`);
         // API returns { nodeId, treeNodeId, title }
         breadcrumbs.value = pathRes.data.map(crumb => ({
             name: crumb.title,
-            // Only add 'to' if it's not the current page
             to: crumb.nodeId !== node.value.id ? `/node/${crumb.nodeId}` : null
         }));
 
@@ -134,7 +125,6 @@ const fetchNodeAndPath = async () => {
     }
 };
 
-// --- UPDATED FOR PAGINATION ---
 const fetchPuzzles = async (page = 1) => {
     if (!treeNodeId.value) return;
     contentLoading.value = true;
@@ -165,7 +155,6 @@ const loadMorePuzzles = () => {
         fetchPuzzles(puzzlePage.value + 1);
     }
 };
-// --- END PAGINATION ---
 
 const assignPuzzle = async (puzzleId) => {
     if (!puzzleId) return;
@@ -198,25 +187,21 @@ const promptRemovePuzzle = (puzzle) => {
     );
 };
 
-// --- LAZY LOADING WATCHER ---
 watch(activeView, (newView) => {
     if (newView === 'puzzles' && puzzles.value.length === 0) {
         fetchPuzzles(1);
     }
 });
-// --- END WATCHER ---
 
 onMounted(async () => {
     clearPermissionCache(treeNodeId.value);
     await fetchNodeAndPath();
-    // Puzzles are now loaded on demand
 });
 
 watch(nodeId, async (newId) => {
     if (newId) {
-        clearPermissionCache(treeNodeId.value); // Очищаем старый кэш
+        clearPermissionCache(treeNodeId.value);
         await fetchNodeAndPath();
-        // Reset state
         activeView.value = null;
         puzzles.value = [];
         puzzlePage.value = 1;

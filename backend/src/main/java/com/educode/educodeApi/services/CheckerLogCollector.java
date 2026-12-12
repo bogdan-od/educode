@@ -12,59 +12,99 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 public class CheckerLogCollector {
-    private static final int MAX_LOG_SIZE = 50 * 1024; // 50KB на checker
+    private static final int MAX_LOG_SIZE = 50 * 1024;
     private static final int MAX_LINE_LENGTH = 500;
-    private static final int MAX_LINES_IN_MEMORY = 100; // защита от RAM
-    private static final int ROTATION_BUFFER_LINES = 20; // сколько оставляем при ротации
+    private static final int MAX_LOG_LINES = 10_000;
+    private static final String ELLIPSIS = "...";
+    private static final int MAX_LINES_IN_MEMORY = 100;
+    private static final int ROTATION_BUFFER_LINES = 20;
     private static final Logger log = LoggerFactory.getLogger(CheckerLogCollector.class);
 
     private final ReentrantLock fileLock = new ReentrantLock();
 
-    public void startLogCollection(String checkerId, Path pipePath, Path logFilePath) {
-        CompletableFuture.runAsync(() -> {
+    public LogCollection startLogCollection(String checkerId, Path pipePath, Path logFilePath) throws IOException {
+        Process reader = new ProcessBuilder("cat", "--", pipePath.toAbsolutePath().toString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+        CompletableFuture<Void> completion = new CompletableFuture<>();
+        Thread.startVirtualThread(() -> {
             try {
-                collectLogsWithLimits(checkerId, pipePath, logFilePath);
-            } catch (Exception e) {
-                log.warn("Log collection failed for checker {}: {}", checkerId, e.getMessage());
+                collectLogsWithLimits(checkerId, reader.getInputStream(), logFilePath);
+                completion.complete(null);
+            } catch (RuntimeException e) {
+                completion.completeExceptionally(e);
             }
         });
+        return new LogCollection(reader, completion);
     }
 
-    private void collectLogsWithLimits(String checkerId, Path pipePath, Path logFilePath) {
-        log.info("Starting log collection for checker {} from pipe {}", checkerId, pipePath);
+    public static final class LogCollection implements AutoCloseable {
+        private static final long DRAIN_TIMEOUT_MILLIS = 500;
+        private static final long STOP_TIMEOUT_MILLIS = 1000;
+        private final Process reader;
+        private final CompletableFuture<Void> completion;
+
+        private LogCollection(Process reader, CompletableFuture<Void> completion) {
+            this.reader = reader;
+            this.completion = completion;
+        }
+
+        @Override
+        public void close() {
+            try {
+                try {
+                    completion.get(DRAIN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+                } catch (TimeoutException ignored) {
+                    reader.destroyForcibly();
+                    completion.get(STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+                }
+                if (reader.isAlive()) {
+                    reader.destroyForcibly();
+                    if (!reader.waitFor(STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+                        log.warn("Checker log reader did not terminate: {}", reader.pid());
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException | TimeoutException e) {
+                log.warn("Checker log collection did not finish normally", e);
+            } finally {
+                if (reader.isAlive()) {
+                    reader.destroyForcibly();
+                }
+            }
+        }
+    }
+
+    private void collectLogsWithLimits(String checkerId, InputStream input, Path logFilePath) {
 
         List<String> memoryBuffer = new ArrayList<>();
         int linesProcessed = 0;
         int invalidLines = 0;
         int truncatedLines = 0;
 
-        try (BufferedReader reader = Files.newBufferedReader(pipePath, StandardCharsets.UTF_8)) {
-            log.debug("Successfully opened pipe for reading: {}", pipePath);
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
             String line;
 
-            while ((line = reader.readLine()) != null && linesProcessed < 10000) { // защита от бесконечного цикла
+            while (linesProcessed < MAX_LOG_LINES && (line = readBoundedLine(reader)) != null) {
                 linesProcessed++;
-                log.trace("Read line #{} from pipe: {}", linesProcessed, line);
-
-                // Защита от длинных строк
                 if (line.length() > MAX_LINE_LENGTH) {
-                    log.debug("Truncating long line for checker {} (length: {} -> {})",
-                            checkerId, line.length(), MAX_LINE_LENGTH);
-                    line = line.substring(0, MAX_LINE_LENGTH - 3) + "...";
+                    line = line.substring(0, MAX_LINE_LENGTH - ELLIPSIS.length()) + ELLIPSIS;
                     truncatedLines++;
                 }
 
-                // Валидация содержимого
                 if (isValidLogLine(line)) {
                     String formattedLine = formatLogLine(line);
                     memoryBuffer.add(formattedLine);
                     log.trace("Added valid log line to buffer for checker {}: {}", checkerId, formattedLine);
 
-                    // Защита от переполнения памяти - записываем батчами
                     if (memoryBuffer.size() >= MAX_LINES_IN_MEMORY) {
                         log.debug("Memory buffer full ({} lines), flushing to file for checker {}",
                                 MAX_LINES_IN_MEMORY, checkerId);
@@ -77,7 +117,6 @@ public class CheckerLogCollector {
                 }
             }
 
-            // Записываем оставшиеся логи
             if (!memoryBuffer.isEmpty()) {
                 log.debug("Flushing remaining {} log lines to file for checker {}",
                         memoryBuffer.size(), checkerId);
@@ -91,7 +130,6 @@ public class CheckerLogCollector {
         } catch (IOException e) {
             log.debug("Pipe closed for checker {} (expected when checker finishes): {}", checkerId, e.getMessage());
         } finally {
-            // Финальная запись, если что-то осталось
             if (!memoryBuffer.isEmpty()) {
                 try {
                     log.warn("Final flush needed for checker {} with {} remaining lines",
@@ -112,7 +150,6 @@ public class CheckerLogCollector {
         try {
             log.trace("File lock acquired for checker {} after {}ms", checkerId, System.currentTimeMillis() - startTime);
 
-            // Создаем директорию если не существует
             Files.createDirectories(logFilePath.getParent());
             log.trace("Created log directory: {}", logFilePath.getParent());
 
@@ -121,7 +158,6 @@ public class CheckerLogCollector {
 
             existingLines.addAll(newLines);
 
-            // Проверяем размер и ротируем если нужно
             long totalSize = calculateTotalSize(existingLines);
             log.debug("Total log size for checker {}: {} bytes (limit: {})", checkerId, totalSize, MAX_LOG_SIZE);
 
@@ -132,7 +168,7 @@ public class CheckerLogCollector {
                         checkerId, oldSize, existingLines.size(), totalSize);
             }
 
-            // Атомарная запись через временный файл
+            // Атомарний запис через тимчасовий файл
             writeAtomically(logFilePath, existingLines);
             log.debug("Successfully wrote {} lines to log file for checker {}", existingLines.size(), checkerId);
 
@@ -144,34 +180,48 @@ public class CheckerLogCollector {
         }
     }
 
-    private List<String> readExistingLines(Path logFilePath) throws IOException {
-        List<String> lines = new ArrayList<>();
-        if (Files.exists(logFilePath)) {
-            try {
-                long fileSize = Files.size(logFilePath);
-                log.trace("Reading existing log file {} (size: {} bytes)", logFilePath, fileSize);
-
-                lines = Files.readAllLines(logFilePath, StandardCharsets.UTF_8);
-                log.trace("Successfully read {} lines from existing log file", lines.size());
-            } catch (IOException e) {
-                log.warn("Failed to read existing log file {}, starting fresh: {}", logFilePath, e.getMessage());
+    private String readBoundedLine(BufferedReader reader) throws IOException {
+        StringBuilder prefix = new StringBuilder(MAX_LINE_LENGTH + 1);
+        int next;
+        while ((next = reader.read()) != -1 && next != '\n' && next != '\r') {
+            if (prefix.length() <= MAX_LINE_LENGTH) {
+                prefix.append((char) next);
             }
-        } else {
-            log.trace("Log file {} does not exist, starting fresh", logFilePath);
         }
-        return lines;
+        if (next == '\r') {
+            reader.mark(1);
+            if (reader.read() != '\n') {
+                reader.reset();
+            }
+        }
+        return next == -1 && prefix.isEmpty() ? null : prefix.toString();
+    }
+
+    private List<String> readExistingLines(Path logFilePath) {
+        if (!Files.isRegularFile(logFilePath, LinkOption.NOFOLLOW_LINKS)) {
+            return new ArrayList<>();
+        }
+        try (var input = Files.newInputStream(logFilePath, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = input.readNBytes(MAX_LOG_SIZE + 1);
+            if (bytes.length <= MAX_LOG_SIZE) {
+                return new ArrayList<>(new String(bytes, StandardCharsets.UTF_8).lines().toList());
+            }
+            log.warn("Existing log file {} exceeds the log size limit; starting fresh", logFilePath);
+        } catch (IOException e) {
+            log.warn("Failed to read existing log file {}, starting fresh: {}", logFilePath, e.getMessage());
+        }
+        return new ArrayList<>();
     }
 
     private long calculateTotalSize(List<String> lines) {
         return lines.stream()
-                .mapToLong(line -> line.getBytes(StandardCharsets.UTF_8).length + 1) // +1 для \n
+                .mapToLong(line -> line.getBytes(StandardCharsets.UTF_8).length + 1)
                 .sum();
     }
 
     private List<String> rotateLines(List<String> lines) {
         log.debug("Starting log rotation: {} total lines", lines.size());
 
-        // Оставляем только последние ROTATION_BUFFER_LINES строк
         if (lines.size() <= ROTATION_BUFFER_LINES) {
             log.debug("No rotation needed: {} lines <= buffer size {}", lines.size(), ROTATION_BUFFER_LINES);
             return lines;
@@ -180,7 +230,6 @@ public class CheckerLogCollector {
         int removedLines = lines.size() - ROTATION_BUFFER_LINES;
         List<String> rotated = new ArrayList<>(lines.subList(lines.size() - ROTATION_BUFFER_LINES, lines.size()));
 
-        // Добавляем маркер ротации
         String rotationMarker = String.format("[%s] INFO: Log rotated, %d older entries removed",
                 DateTimeFormatter.ISO_INSTANT.format(Instant.now()), removedLines);
         rotated.add(0, rotationMarker);
@@ -192,14 +241,12 @@ public class CheckerLogCollector {
     }
 
     private void writeAtomically(Path logFilePath, List<String> lines) throws IOException {
-        // Временный файл в той же директории
         Path tempFile = logFilePath.resolveSibling(logFilePath.getFileName() + ".tmp");
         log.trace("Writing {} lines atomically to temp file: {}", lines.size(), tempFile);
 
         try {
             long startTime = System.currentTimeMillis();
 
-            // Записываем во временный файл
             Files.write(tempFile, lines, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE,
                     StandardOpenOption.TRUNCATE_EXISTING,
@@ -208,14 +255,12 @@ public class CheckerLogCollector {
             long writeTime = System.currentTimeMillis() - startTime;
             log.trace("Temp file written in {}ms, size: {} bytes", writeTime, Files.size(tempFile));
 
-            // Атомарное переименование
             Files.move(tempFile, logFilePath, StandardCopyOption.REPLACE_EXISTING);
             log.trace("Atomic move completed: {} -> {}", tempFile, logFilePath);
 
         } catch (IOException e) {
             log.error("Failed to write atomically to {}", logFilePath, e);
 
-            // Убираем временный файл в случае ошибки
             try {
                 if (Files.exists(tempFile)) {
                     Files.delete(tempFile);
@@ -240,7 +285,6 @@ public class CheckerLogCollector {
             return false;
         }
 
-        // Базовые проверки безопасности
         boolean valid = line.length() <= MAX_LINE_LENGTH &&
                 !line.contains("\0") &&  // null bytes
                 !line.contains("\r") &&  // carriage return
@@ -259,11 +303,8 @@ public class CheckerLogCollector {
     }
 
     private boolean containsDangerousControlChars(String line) {
-        // Проверяем только действительно опасные control символы
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
-            // Разрешаем: tab(9), newline(10), пробел(32+)
-            // Запрещаем: 0-8, 11-31 (опасные control символы)
             if (c < 32 && c != 9 && c != 10) {
                 log.debug("Found dangerous control character: {} (code: {}) in line", c, (int)c);
                 return true;
@@ -273,7 +314,6 @@ public class CheckerLogCollector {
     }
 
     private boolean containsSuspiciousPatterns(String line) {
-        // Защита только от реально опасных паттернов
         String lower = line.toLowerCase();
         boolean suspicious = line.contains("\033") ||        // ANSI escape sequences
                 lower.contains("javascript:") ||      // JS injection

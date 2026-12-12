@@ -1,18 +1,15 @@
 <template>
-    <!-- BREADCRUMBS -->
     <BreadcrumbNavigation :homeRoute="{ name: 'Оглядач вузлів', to: '/nodes' }" :crumbs="breadcrumbs"/>
 
     <h1>Керування запрошеннями: {{ title }}</h1>
     <hr>
     
-    <!-- Секция создания приглашения -->
     <div class="management-section">
         <h2>Створити запрошення</h2>
         
         <SegmentedControl :options="inviteTypeOptions" v-model="form.invitationType" />
 
         <form @submit.prevent="createInvitation" class="invite-form">
-            <!-- Общие поля -->
             <div class="form-grid">
                 <MultiSelect 
                     v-model="form.roles" 
@@ -36,7 +33,6 @@
                 </div>
             </div>
 
-            <!-- Контекстные поля -->
             <div class="context-fields">
                 <ApiSearchSelector 
                     v-if="form.invitationType === 'LIMITED_LIST' || form.invitationType === 'SINGLE_USE'"
@@ -84,7 +80,6 @@
 
     <hr>
     
-    <!-- Секция активных приглашений -->
     <div class="management-section">
         <h2>Активні запрошення ({{ totalInvites }})</h2>
         <div v-if="isLoading"><Preloader/></div>
@@ -93,8 +88,8 @@
             <div v-for="invite in invitations" :key="invite.id" class="invite-item">
                 <div class="invite-info">
                     <p class="invite-type">
-                        <i :class="getIconForType(invite.invitationType)"></i>
-                        {{ getLabelForType(invite.invitationType) }}
+                        <i :class="getIconForType(invite.invitationTypeKey || invite.invitationType)"></i>
+                        {{ getLabelForType(invite.invitationTypeKey || invite.invitationType) }}
                     </p>
                     <div class="invite-code">
                         <span>{{ invite.code }}</span>
@@ -108,14 +103,14 @@
                     <p v-if="invite.expiresAt" class="invite-expiry">
                         <strong>Дійсне до:</strong> {{ new Date(invite.expiresAt).toLocaleString() }}
                     </p>
-                    <p v-if="invite.invitationType === 'NODE_BASED'" class="invite-details">
+                    <p v-if="(invite.invitationTypeKey || invite.invitationType) === 'NODE_BASED'" class="invite-details">
                         <strong>Для вузла:</strong> ID {{ invite.allowedTreeNodeId }}
                     </p>
-                    <p v-if="invite.invitationType === 'LIMITED_LIST' || invite.invitationType === 'SINGLE_USE'" class="invite-details">
+                    <p v-if="['LIMITED_LIST', 'SINGLE_USE'].includes(invite.invitationTypeKey || invite.invitationType)" class="invite-details">
                         <strong>Для {{ invite.userCount }} користувачів</strong>
                     </p>
                     <p class="invite-details">
-                        <strong>Можна вийти:</strong> {{ invite.canLeave ? 'Так' : 'Ні' }}
+                        <strong>Можна вийти:</strong> {{ invite.canLeaveOnJoin ? 'Так' : 'Ні' }}
                     </p>
                 </div>
                 <div class="invite-actions">
@@ -129,7 +124,6 @@
                     </LinkBtn>
                 </div>
             </div>
-            <!-- PAGINATION -->
             <button v-if="hasNextPage" @click="loadMoreInvites" class="load-more-btn">
                 Завантажити ще
             </button>
@@ -149,7 +143,7 @@ import EntitySelector from '@/components/EntitySelector.vue';
 import MultiSelect from '@/components/MultiSelect.vue';
 import LinkBtn from '@/components/LinkBtn.vue';
 import SegmentedControl from '@/components/SegmentedControl.vue';
-import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue'; // IMPORT BREADCRUMBS
+import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue';
 import { handleApiError } from '@/services/errorHandler.js';
 import { showQuestionModal } from '@/services/modalService.js';
 import { hasPermission } from '@/services/permissionService.js';
@@ -169,11 +163,9 @@ const error = ref('');
 const availableRoles = ref([]);
 const breadcrumbs = ref([]);
 
-// --- PAGINATION STATE ---
 const currentPage = ref(1);
 const hasNextPage = ref(false);
 const totalInvites = ref(0);
-// --- END PAGINATION ---
 
 const inviteTypeOptions = [
     { label: 'Публічне', value: 'PUBLIC', icon: 'fa-solid fa-globe' },
@@ -191,7 +183,7 @@ const form = reactive({
     invitationType: 'PUBLIC',
     allowedTreeNodeId: null,
     userIds: [],
-    canLeave: true // New field from DTO
+    canLeave: true
 });
 
 watch(() => form.invitationType, () => {
@@ -244,7 +236,6 @@ const fetchTitleAndPath = async () => {
     }
 };
 
-// --- UPDATED FOR PAGINATION ---
 const fetchInvites = async (page = 1) => {
     isLoading.value = true;
     error.value = '';
@@ -270,7 +261,7 @@ const fetchInvites = async (page = 1) => {
             invitations.value.push(...invitesRes.data.invitations);
         }
         hasNextPage.value = invitesRes.data.hasNext;
-        totalInvites.value = invitesRes.data.totalElements; // Assuming backend provides this
+        totalInvites.value = invitesRes.data.totalElements;
         currentPage.value = page;
 
     } catch (err) {
@@ -299,7 +290,6 @@ const fetchRoles = async () => {
         handleApiError(err);
     }
 };
-// --- END PAGINATION ---
 
 const getCorrectDatetime = (datetimeValue) => {
     const date = new Date(datetimeValue);
@@ -318,7 +308,7 @@ const createInvitation = async () => {
         invitationType: form.invitationType,
         allowedTreeNodeId: null,
         userIds: [],
-        canLeave: form.canLeave // Send new field
+        canLeave: form.canLeave
     };
 
     switch (form.invitationType) {
@@ -334,7 +324,7 @@ const createInvitation = async () => {
     try {
         await apiClient.post(`/tree-node/${treeNodeId.value}/invitations`, payload);
         store.dispatch('addSuccessMessage', 'Запрошення створено!');
-        fetchInvites(1); // Reload list
+        fetchInvites(1);
         Object.assign(form, { roles: [], expiresAt: '', invitationType: 'PUBLIC', allowedTreeNodeId: null, userIds: [], canLeave: true });
         selectedUsers.value = [];
     } catch (err) {
@@ -348,7 +338,7 @@ const deactivateInvite = async (invite) => {
     try {
         await apiClient.put(`/tree-node/${treeNodeId.value}/invitations/${invite.id}`, { active: false });
         store.dispatch('addSuccessMessage', 'Запрошення деактивовано.');
-        fetchInvites(1); // Reload list
+        fetchInvites(1);
     } catch (err) { handleApiError(err); }
 };
 
@@ -357,13 +347,12 @@ const deleteInvite = async (invite) => {
         try {
             await apiClient.delete(`/tree-node/${treeNodeId.value}/invitations/${invite.id}`);
             store.dispatch('addSuccessMessage', 'Запрошення видалено.');
-            fetchInvites(1); // Reload list
+            fetchInvites(1);
         } catch (err) { handleApiError(err); }
     });
 };
 
 const copyCode = (code) => {
-    // Copy the full join URL
     navigator.clipboard.writeText(`${window.location.origin}/join/${code}`).then(() => {
         store.dispatch('addSuccessMessage', 'Посилання-запрошення скопійовано!');
     }).catch(err => {
@@ -397,7 +386,6 @@ h1, h2 {
     color: var(--text-color);
 }
 
-// --- Стили формы ---
 .invite-form {
     display: flex;
     flex-direction: column;
@@ -478,7 +466,6 @@ h1, h2 {
     min-width: 200px;
 }
 
-// --- Стили списка ---
 .invites-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));

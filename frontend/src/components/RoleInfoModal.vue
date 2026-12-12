@@ -57,7 +57,6 @@ const fetchRoleDetails = async (name) => {
   error.value = '';
   roleDetails.value = null;
   try {
-    // Используем новый эндпоинт
     const response = await apiClient.get(`/roles/name/${name}`);
     roleDetails.value = response.data; // RoleDetailDTO
   } catch (err) {

@@ -16,11 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 public class NodeGroupControllerTest extends AbstractIntegrationTest {
 
-    // --- Тесты для NodeController ---
-
     @Test
     public void testCreateNode_Success_Root() throws Exception {
-        // "Логиним" пользователя с глобальным правом CREATE_NODES
         User creator = setupUser("nodeCreator", PermissionType.CREATE_NODES);
         loginUser(creator);
 
@@ -37,7 +34,6 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
         assertEquals("Root Node", node.getTitle());
         assertNull(node.getTreeNode().getParent());
 
-        // Проверяем, что создатель стал владельцем
         assertTrue(memberRepository.existsByUserAndTreeNode(creator, node.getTreeNode()));
         assertTrue(memberRepository.findByUserAndTreeNode(creator, node.getTreeNode()).hasRole("NODE_OWNER"));
     }
@@ -48,8 +44,7 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
         loginUser(creator);
         Node parent = createNode("Parent Node", null);
 
-        // Даем права на создание в родителе
-        setupMember(parent.getTreeNode(), creator, "NODE_OWNER"); // NODE_OWNER имеет CREATE_NODES
+        setupMember(parent.getTreeNode(), creator, "NODE_OWNER"); // NODE_OWNER має CREATE_NODES
 
         NodeCreateDTO dto = new NodeCreateDTO("Child Node", "Child desc", parent.getId());
 
@@ -74,7 +69,7 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error", containsString("не дозволено створювати корневі вузли")));
+                .andExpect(jsonPath("$.error", containsString("не дозволено створювати кореневі вузли")));
     }
 
     @Test
@@ -82,8 +77,6 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
         User creator = setupUser("noPermUser"); // Без прав
         loginUser(creator);
         Node parent = createNode("Parent Node", null);
-
-        // Не даем прав в родителе
 
         NodeCreateDTO dto = new NodeCreateDTO("Child Node", "Child desc", parent.getId());
 
@@ -101,9 +94,9 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
         Node parent = createNode("Parent Node", null);
         Node child = createNode("Child Node", parent.getTreeNode());
 
-        setupMember(parent.getTreeNode(), owner, "NODE_OWNER"); // Даем права на удаление
+        setupMember(parent.getTreeNode(), owner, "NODE_OWNER");
 
-        assertTrue(treeNodeRepository.existsByParent(parent.getTreeNode()), "У родителя должен быть дочерний элемент");
+        assertTrue(treeNodeRepository.existsByParent(parent.getTreeNode()), "У батьківського вузла має бути дочірній елемент");
 
         mvc.perform(delete("/api/node/{id}", parent.getId()))
                 .andExpect(status().isBadRequest())
@@ -114,21 +107,102 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
     public void testDeleteNode_Success() throws Exception {
         User owner = setupUser("owner");
         loginUser(owner);
-        Node child = createNode("Child Node", null); // Без детей
+        Node child = createNode("Child Node", null); // Без дітей
 
         setupMember(child.getTreeNode(), owner, "NODE_OWNER");
 
-        assertFalse(treeNodeRepository.existsByParent(child.getTreeNode())); // ИСПРАВЛЕНО: Проверка через репо
+        assertFalse(treeNodeRepository.existsByParent(child.getTreeNode()));
+        entityManager.flush();
+        entityManager.clear();
 
         mvc.perform(delete("/api/node/{id}", child.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message", is("Вузол успішно видалено")));
 
         assertEquals(0, nodeRepository.count());
-        assertEquals(0, treeNodeRepository.count()); // Удалился каскадно
+        assertEquals(0, treeNodeRepository.count()); // Видалено каскадно
     }
 
-    // --- Тесты для GroupController ---
+    @Test
+    public void testUpdateNode_Success_KeepsParent() throws Exception {
+        User editor = setupUser("nested_editor");
+        Node parent = createNode("Parent Node", null);
+        Node child = createNode("Child Node", parent.getTreeNode());
+        var editOnly = roleRepository.save(new com.educode.educodeApi.models.Role(
+                "TEST_NODE_EDITOR", "Node editor", java.util.Set.of(PermissionType.EDIT_NODES),
+                1L, com.educode.educodeApi.enums.RoleScope.NODE));
+        memberRepository.save(new com.educode.educodeApi.models.TreeNodeMember(
+                editor, child.getTreeNode(), java.util.Set.of(editOnly)));
+        loginUser(editor);
+
+        mvc.perform(put("/api/node/{id}", child.getId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Updated node\",\"description\":\"Updated description\"}"))
+                .andExpect(status().isOk());
+
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals("Updated node", nodeRepository.findById(child.getId()).orElseThrow().getTitle());
+        assertEquals(parent.getTreeNode().getId(),
+                treeNodeRepository.findById(child.getTreeNode().getId()).orElseThrow().getParentId());
+    }
+
+    @Test
+    public void testUpdateNode_Fail_Cycle() throws Exception {
+        User owner = setupUser("cycle_owner");
+        Node parent = createNode("Parent Node", null);
+        Node child = createNode("Child Node", parent.getTreeNode());
+        setupMember(parent.getTreeNode(), owner, "NODE_OWNER");
+        loginUser(owner);
+
+        mvc.perform(put("/api/node/{id}", parent.getId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Updated node\",\"description\":\"\",\"parentId\":%d}".formatted(child.getId())))
+                .andExpect(status().isBadRequest());
+
+        assertNull(treeNodeRepository.findById(parent.getTreeNode().getId()).orElseThrow().getParentId());
+        assertEquals("Parent Node", nodeRepository.findById(parent.getId()).orElseThrow().getTitle());
+    }
+
+    @Test
+    public void testUpdateNode_Success_NullParentMovesToRoot() throws Exception {
+        User owner = setupUser("move_owner");
+        Node parent = createNode("Parent Node", null);
+        Node child = createNode("Child Node", parent.getTreeNode());
+        Group group = createGroup("Child Group", parent.getTreeNode());
+        Long childTreeId = child.getTreeNode().getId();
+        Long groupTreeId = group.getTreeNode().getId();
+        setupMember(parent.getTreeNode(), owner, "NODE_OWNER");
+        loginUser(owner);
+
+        String update = "{\"title\":\"Updated title\",\"description\":\"\",\"parentId\":null}";
+        mvc.perform(put("/api/node/{id}", child.getId()).contentType(MediaType.APPLICATION_JSON).content(update))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/group/{id}", group.getId()).contentType(MediaType.APPLICATION_JSON).content(update))
+                .andExpect(status().isOk());
+
+        entityManager.flush();
+        entityManager.clear();
+        assertNull(treeNodeRepository.findById(childTreeId).orElseThrow().getParentId());
+        assertNull(treeNodeRepository.findById(groupTreeId).orElseThrow().getParentId());
+    }
+
+    @Test
+    public void testUpdateGroup_Success_NoMovePermission() throws Exception {
+        User editor = setupUser("group_editor");
+        Node parent = createNode("Parent Node", null);
+        Group group = createGroup("Child Group", parent.getTreeNode());
+        setupMember(group.getTreeNode(), editor, "GROUP_OWNER");
+        loginUser(editor);
+
+        mvc.perform(put("/api/group/{id}", group.getId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Updated group\",\"description\":\"\"}"))
+                .andExpect(status().isOk());
+
+        entityManager.flush();
+        entityManager.clear();
+        Group updated = groupRepository.findById(group.getId()).orElseThrow();
+        assertEquals("Updated group", updated.getTitle());
+        assertEquals(parent.getTreeNode().getId(), updated.getTreeNode().getParentId());
+    }
 
     @Test
     public void testCreateGroup_Success() throws Exception {
@@ -136,8 +210,7 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
         loginUser(creator);
         Node parent = createNode("Parent Node", null);
 
-        // Даем права на создание групп в родителе
-        setupMember(parent.getTreeNode(), creator, "NODE_OWNER"); // NODE_OWNER имеет CREATE_GROUPS
+        setupMember(parent.getTreeNode(), creator, "NODE_OWNER"); // NODE_OWNER має CREATE_GROUPS
 
         GroupCreateDTO dto = new GroupCreateDTO("Test Group", "Group desc", parent.getId());
 
@@ -150,9 +223,8 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
         Group group = groupRepository.findAll().get(0);
         assertEquals("Test Group", group.getTitle());
         assertEquals(parent.getTreeNode().getId(), group.getTreeNode().getParent().getId());
-        assertFalse(group.getTreeNode().getCanHaveChildren()); // Проверяем флаг
+        assertFalse(group.getTreeNode().getCanHaveChildren());
 
-        // Проверяем, что создатель стал GROUP_OWNER
         assertTrue(memberRepository.findByUserAndTreeNode(creator, group.getTreeNode()).hasRole("GROUP_OWNER"));
     }
 
@@ -160,9 +232,11 @@ public class NodeGroupControllerTest extends AbstractIntegrationTest {
     public void testDeleteGroup_Success() throws Exception {
         User owner = setupUser("owner");
         loginUser(owner);
-        Group group = createGroup("Test Group", null); // Без детей (группы не могут их иметь)
+        Group group = createGroup("Test Group", null); // Без дітей (групи не можуть їх мати)
 
-        setupMember(group.getTreeNode(), owner, "GROUP_OWNER"); // Даем права
+        setupMember(group.getTreeNode(), owner, "GROUP_OWNER");
+        entityManager.flush();
+        entityManager.clear();
 
         mvc.perform(delete("/api/group/{id}", group.getId()))
                 .andExpect(status().isOk());

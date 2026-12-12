@@ -9,19 +9,13 @@ import jakarta.persistence.*;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Клас, що представляє роль користувача в додатку.
- * Використовується для визначення прав доступу та можливостей користувача.
- */
 @Entity
 @Table(name = "roles")
 public class Role {
-    // Унікальний ідентифікатор ролі
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Назва ролі
     private String name;
 
     @Column(columnDefinition = "TEXT")
@@ -40,15 +34,8 @@ public class Role {
     @Column(name = "role_scope")
     private RoleScope scope;
 
-    /**
-     * Конструктор за замовчуванням для створення порожнього об'єкту ролі.
-     */
     public Role() {}
 
-    /**
-     * Конструктор для створення ролі з вказаною назвою.
-     * @param name назва ролі
-     */
     public Role(String name) {
         this.name = name;
     }

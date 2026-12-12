@@ -70,7 +70,6 @@ const id = computed(() => route.params.id || null)
 const checkerLog = ref({log: "", timestamp: null});
 const isLoadingLog = ref(true);
 
-// Fetch checker metadata and details from backend
 const loadChecker = async () => {
     if (id.value == null) {
         router.push("/checkers");
@@ -80,7 +79,6 @@ const loadChecker = async () => {
     apiClient.get(`/checker/get/${id.value}`).then(response => {
         checker.value = response.data;
         checker.value.size = formatBytes(checker.value.size);
-        // Format language display with version information
         const lang = checkerLanguages.value.find(l => l.server_id == checker.value.language);
         checker.value.language = lang ? `${lang.name} ${lang.version}` : checker.value.language;
     }).catch(err => {
@@ -89,7 +87,6 @@ const loadChecker = async () => {
     })
 }
 
-// Fetch compilation log for the checker from backend
 const loadLog = async () => {
     if (id.value == null) {
         router.push("/checkers");
@@ -113,7 +110,6 @@ const loadLog = async () => {
     })
 }
 
-// Converts bytes to human-readable format (B, KB, MB, GB, etc.)
 const formatBytes = (bytes, decimals = 2) => {
   if (bytes === 0) return '0 B';
   if (!isFinite(bytes) || bytes < 0) return String(bytes);
@@ -127,7 +123,6 @@ const formatBytes = (bytes, decimals = 2) => {
   return `${normalized} ${units[i]}`;
 }
 
-// Reload checker data when route param changes
 watch(id, async (newVal) => {
     await loadChecker();
 }, { immediate: true })

@@ -1,7 +1,6 @@
 <template>
     <h1>Додавання задачі</h1>
     <form @submit.prevent="addPuzzle" class="main-form">
-        <!-- Puzzle type selection -->
         <div class="form-group">
             <div><i class="fa-solid fa-list"></i></div>
             <select v-model="values.puzzleType" name="puzzleType" id="puzzleType" required>
@@ -14,7 +13,6 @@
             <p class="hint error">{{ errors.puzzleType }}</p>
         </div>
         
-        <!-- Puzzle title input -->
         <div class="form-group">
             <div><i class="fa-solid fa-magnifying-glass"></i></div>
             <input type="text" v-model="values.title" name="title" id="title" placeholder="Назва" required>
@@ -22,7 +20,6 @@
             <p class="hint error">{{ errors.title }}</p>
         </div>
 
-        <!-- Puzzle description textarea -->
         <div class="form-group">
             <div><i class="fa-solid fa-align-left"></i></div>
             <textarea v-model="values.description" name="description" id="description" placeholder="Опис" required></textarea>
@@ -30,7 +27,6 @@
             <p class="hint error">{{ errors.description }}</p>
         </div>
 
-        <!-- Rich text editor for puzzle content using QuillEditor component -->
         <div class="form-group">
             <div><i class="fa-solid fa-file-lines"></i></div>
             <QuillEditor :onUpdate="(val) => {values.content = val}"/>
@@ -65,7 +61,6 @@
                 <h3>Тест кейс #{{ index + 1 }}</h3>
                 <br>
 
-                <!-- Test input data -->
                 <div class="form-group">
                     <div><i class="fa-solid fa-keyboard"></i></div>
                     <textarea v-model="testCase.input" :name="'input' + index" :id="'input' + index" placeholder="Вхідні дані" required></textarea>
@@ -95,7 +90,6 @@
                     <p class="hint error">{{ errors.testCases && errors.testCases[index]?.output }}</p>
                 </div>
 
-                <!-- Points awarded for this test case -->
                 <div class="form-group">
                     <div><i class="fa-solid fa-star"></i></div>
                     <input type="text" v-model="testCase.score" :name="'score' + index" :id="'score' + index" placeholder="Бали за тест" required>
@@ -104,21 +98,18 @@
                 </div>
                 <br>
 
-                <!-- Delete test case button -->
                 <LinkBtn role="btn" type="button" img="wave2.svg" @click="removeTestCase(index)"><i class="fa-solid fa-trash"></i> Видалити</LinkBtn>
             </div>
             <br>
             <p class="hint error">{{ errors.testCasesErr }}</p>
             <br>
 
-            <!-- Add new test case button -->
             <LinkBtn role="btn" type="button" @click="addTestCase"><i class="fa-regular fa-plus"></i> Додати тест</LinkBtn>
             <p class="hint hint-message">Підказка: Встановіть 0 балів за тест кейс, щоб він був показан як приклад</p>
             <br>
             <br>
             <br>
 
-            <!-- Display total points across all non-example tests -->
             <div class="form-group">
                 <div><i class="fa-solid fa-star"></i></div>
                 <input type="text" v-model="total_score" id="total_score" placeholder="Бали за задачу" disabled>
@@ -140,7 +131,6 @@
             <h3>Налаштування {{ values.puzzleType === 'FULL_INTERACTIVE' ? 'інтерактивної задачі' : 'динамічної перевірки' }}</h3>
             <br>
             
-            <!-- Choose between creating new checker or reusing existing one -->
             <div class="form-group">
                 <div><i class="fa-solid fa-toggle-on"></i></div>
                 <select v-model="values.checkerMode" name="checkerMode" id="checkerMode" required>
@@ -152,9 +142,7 @@
                 <p class="hint error">{{ errors.checkerMode }}</p>
             </div>
 
-            <!-- New checker creation form -->
             <template v-if="values.checkerMode === 'new'">
-                <!-- Checker name input -->
                 <div class="form-group">
                     <div><i class="fa-solid fa-signature"></i></div>
                     <input type="text" v-model="values.checkerName" name="checkerName" id="checkerName" placeholder="Назва checker'а" required>
@@ -162,7 +150,6 @@
                     <p class="hint error">{{ errors.checkerName }}</p>
                 </div>
 
-                <!-- Programming language selection -->
                 <div class="form-group">
                     <div><i class="fa-solid fa-code"></i></div>
                     <select v-model="values.language" name="language" id="language" required>
@@ -173,7 +160,6 @@
                     <p class="hint error">{{ errors.language }}</p>
                 </div>
 
-                <!-- File upload for checker source code -->
                 <div class="form-group-custom">
                     <p class="label">Файл з кодом checker'а</p>
                     <FileUploader v-model="values.checkerFile" placeholder="Виберіть файл з кодом" button-text="Завантажити" :multiple="false" :show-previews="true"/>
@@ -185,7 +171,6 @@
                 </div>
             </template>
 
-            <!-- Existing checker selection -->
             <template v-if="values.checkerMode === 'existing'">
                 <ApiSearchSelector
                     v-model="values.existingChecker"
@@ -206,7 +191,6 @@
         </template>
 
         <br>
-        <!-- Submit form button -->
         <LinkBtn role="btn" type="submit" img="waves1.svg" bold="true" anim="go" :disabled="!form_valid"><i class="fa-regular fa-square-plus"></i> Додати</LinkBtn>
     </form>
 
@@ -252,7 +236,6 @@ import { handleApiError } from '@/services/errorHandler.js'
 const store = useStore()
 const router = useRouter()
 
-// Form data structure with all puzzle configuration options
 const values = reactive({
     puzzleType: '',
     title: '',
@@ -276,7 +259,6 @@ const values = reactive({
     visible: hasGlobalPermission('PUBLISH_PUZZLE')
 })
 
-// Validation errors object, mirroring the structure of values
 const errors = reactive({
     puzzleType: '',
     title: '',
@@ -301,7 +283,6 @@ const errors = reactive({
     visible: ''
 })
 
-// Modal dialog state for displaying validation or error messages
 const modalInfo = reactive({
     title: '',
     text: '',
@@ -312,10 +293,8 @@ const modalInfo = reactive({
 
 const form_valid = ref(false)
 
-// Available programming languages for checker compilation
 const checkerLanguages = computed(() => store.getters.checkerLanguages || [])
 
-// Calculates total score across all non-example test cases
 const total_score = computed(() => {
     if (values.puzzleType === 'FULL_INTERACTIVE') return 0
     let score = 0
@@ -326,12 +305,10 @@ const total_score = computed(() => {
     return score
 })
 
-// Validates if a string represents a valid floating-point number
 const isFloat = (str) => {
     return !isNaN(str) && !isNaN(parseFloat(str))
 }
 
-// Adds a new empty test case to the form
 const addTestCase = () => {
     if (!values.testCases) {
         values.testCases = []
@@ -357,7 +334,6 @@ const removeTestCase = (index) => {
     }
 }
 
-// Sends checker file to backend for compilation and returns the compiled checker ID
 const compileChecker = async () => {
     if (!values.checkerFile) {
         throw new Error('Файл checker\'а не вибрано')
@@ -382,24 +358,20 @@ const compileChecker = async () => {
     }
 }
 
-// Main form submission handler - compiles checker if needed and creates puzzle with test cases
 const addPuzzle = async () => {
     if (!form_valid.value) return
 
     try {
         let checkerId = null
         
-        // For interactive or dynamic-checking puzzles, compile or select checker
         if (values.puzzleType === 'FULL_INTERACTIVE' || values.puzzleType === 'OUTPUT_CHECKING') {
             if (values.checkerMode === 'new') {
-                // Compile new checker from uploaded source file
                 const compileResult = await compileChecker()
                 if (compileResult == null) {
                     return;
                 }
 
                 checkerId = compileResult.checkerId
-                // Refresh checker list after compilation
                 await loadJsonStaticResource("checkerLanguages")
             } else {
                 checkerId = values.existingChecker
@@ -415,7 +387,6 @@ const addPuzzle = async () => {
             visible: values.visible
         }
 
-        // For test-based puzzles, prepare test case data
         if (values.puzzleType === 'NON_INTERACTIVE' || values.puzzleType === 'OUTPUT_CHECKING') {
             // Output is null for OUTPUT_CHECKING if useChecker is enabled (checker validates output)
             requestData.puzzleData = values.testCases.map(testCase => ({
@@ -425,7 +396,6 @@ const addPuzzle = async () => {
             }))
         }
 
-        // Set score based on puzzle type
         if (values.puzzleType === 'FULL_INTERACTIVE') {
             requestData.score = parseFloat(values.maxScore)
         } else if (values.puzzleType === 'OUTPUT_CHECKING') {
@@ -447,7 +417,6 @@ const addPuzzle = async () => {
     }
 }
 
-// Comprehensive form validation - runs on every reactive value change
 const validateForm = () => {
     form_valid.value = true
     
@@ -487,7 +456,6 @@ const validateForm = () => {
         errors.timeLimit = ''
     }
 
-    // Validate test cases for test-based puzzle types
     if (values.puzzleType === 'NON_INTERACTIVE' || values.puzzleType === 'OUTPUT_CHECKING') {
         if (values.testCases.length < 2) {
             errors.testCasesErr = 'Тести повинні бути принаймні 2'
@@ -499,7 +467,6 @@ const validateForm = () => {
             errors.testCasesErr = ''
         }
 
-        // Validate each test case
         for (let i = 0; i < values.testCases.length; i++) {
             if (values.testCases[i].input.length > 200) {
                 errors.testCases[i].input = 'Вхідні дані повинні містити від 0 до 200 символів'
@@ -532,7 +499,6 @@ const validateForm = () => {
         }
     }
 
-    // Validate checker configuration for interactive/dynamic-checking puzzles
     if (values.puzzleType === 'FULL_INTERACTIVE' || values.puzzleType === 'OUTPUT_CHECKING') {
         if (!values.checkerMode) {
             errors.checkerMode = 'Оберіть режим checker\'а'
@@ -583,12 +549,10 @@ const validateForm = () => {
     }
 }
 
-// Re-validate on every reactive value change
 watch(values, () => {
     validateForm()
 }, { deep: true })
 
-// Load available programming languages on component mount
 onMounted(async () => {
     await loadJsonStaticResource("checkerLanguages")
 })

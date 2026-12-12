@@ -14,13 +14,6 @@ import java.time.LocalDateTime;
 @Component
 public class HomeworkMapper {
 
-    /**
-     * Создает объект Homework из DTO для создания
-     * @param dto DTO с данными для создания
-     * @param group группа для домашнего задания
-     * @param puzzle задача (может быть null)
-     * @return новый объект Homework
-     */
     public Homework fromDTO(HomeworkCreateDTO dto, Group group, Puzzle puzzle) {
         Homework homework = new Homework();
         homework.setTitle(dto.title());
@@ -31,12 +24,6 @@ public class HomeworkMapper {
         return homework;
     }
 
-    /**
-     * Обновляет объект Homework данными из DTO
-     * @param homework обновляемый объект
-     * @param dto DTO с новыми данными
-     * @param puzzle задача (может быть null)
-     */
     public void setFromUpdateDTO(Homework homework, HomeworkUpdateDTO dto, Puzzle puzzle) {
         homework.setTitle(dto.title());
         homework.setContent(dto.content());
@@ -44,11 +31,6 @@ public class HomeworkMapper {
         homework.setDeadline(dto.deadline());
     }
 
-    /**
-     * Преобразует объект Homework в DTO для просмотра
-     * @param homework объект Homework
-     * @return DTO для просмотра
-     */
     public HomeworkViewDTO toViewDTO(Homework homework, StdOptional<Group> groupOptional) {
         if (homework == null) return null;
 
@@ -65,8 +47,8 @@ public class HomeworkMapper {
                 homework.getCreatedAt(),
                 homework.getUpdatedAt(),
                 homework.getDeadline(),
-                false, // будет установлено отдельно
-                0,     // будет установлено отдельно
+                false,
+                0,
                 isExpired(homework.getDeadline())
         );
     }
@@ -75,12 +57,6 @@ public class HomeworkMapper {
         return toViewDTO(homework, StdOptional.empty());
     }
 
-    /**
-     * Обогащает DTO информацией о сдаче задания
-     * @param dto базовый DTO
-     * @param hasSubmitted сдал ли пользователь задание
-     * @return обогащенный DTO
-     */
     public HomeworkViewDTO enrichWithSubmissionInfo(HomeworkViewDTO dto, boolean hasSubmitted) {
         return new HomeworkViewDTO(
                 dto.id(),
@@ -99,12 +75,6 @@ public class HomeworkMapper {
         );
     }
 
-    /**
-     * Обогащает DTO информацией о количестве сданных работ
-     * @param dto базовый DTO
-     * @param submissionsCount количество сданных работ
-     * @return обогащенный DTO
-     */
     public HomeworkViewDTO enrichWithSubmissionsCount(HomeworkViewDTO dto, long submissionsCount) {
         return new HomeworkViewDTO(
                 dto.id(),
@@ -123,11 +93,6 @@ public class HomeworkMapper {
         );
     }
 
-    /**
-     * Проверяет, истек ли срок сдачи домашнего задания
-     * @param deadline срок сдачи
-     * @return true если срок истек
-     */
     private boolean isExpired(LocalDateTime deadline) {
         return deadline != null && deadline.isBefore(LocalDateTime.now());
     }

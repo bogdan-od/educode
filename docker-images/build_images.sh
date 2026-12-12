@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# Оголошуємо асоціативний масив
+cd "$(dirname "$0")" || exit 1
+
 declare -A dockerfiles=(
     ["DockerfileAsm"]="assembler-compiler:latest"
     ["DockerfileCppWithGmp"]="cpp-with-gmp-compiler:14.2"
@@ -26,14 +27,11 @@ declare -A dockerfiles=(
     ["DockerfilePascal"]="pascal-compiler:latest"
 )
 
-# Цикл по асоціативному масиву
 for dockerfile in "${!dockerfiles[@]}"; do
     image_name="${dockerfiles[$dockerfile]}"
     
-    # Перевірка існування файлу Dockerfile
     if [ -f "$dockerfile" ]; then
         echo "Building Docker image: $image_name from $dockerfile"
-        # Збираємо образ
         sudo docker build -t "$image_name" -f "$dockerfile" .
     else
         echo "Warning: $dockerfile does not exist. Skipping."

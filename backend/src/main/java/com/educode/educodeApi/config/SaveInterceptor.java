@@ -29,8 +29,8 @@ public class SaveInterceptor {
     @Around("execution(* jakarta.persistence.EntityManager.merge(..))")
     public Object aroundMerge(ProceedingJoinPoint pjp) throws Throwable {
         Object arg = pjp.getArgs()[0];
-        // Для merge более логично вызывать на возвращённом managed-инстансе,
-        // но если логика preRealUpdate не зависит от managed-статуса — можно до.
+        // Для merge логічніше викликати на повернутому managed-екземплярі,
+        // але якщо логіка preRealUpdate не залежить від managed-статусу — можна раніше.
         boolean isUpdate = isLikelyUpdate(arg);
         if (isUpdate) callPreIfNeeded(arg);
         return pjp.proceed();
@@ -39,34 +39,30 @@ public class SaveInterceptor {
     private boolean isLikelyUpdate(Object entity) {
         if (entity == null) return false;
 
-        // 1) Если реализует Persistable — доверяем isNew()
         if (entity instanceof Persistable<?> p) {
             return !p.isNew();
         }
 
-        // 2) Получаем идентификатор (работает с proxy)
         Object id = em.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(entity);
         if (id == null) {
-            return false; // явно new
+            return false;
         }
 
         Class<?> entityClass = getRealClass(entity);
 
-        // 3) Уже в persistence context? — тогда update
         if (em.contains(entity)) return true;
 
-        // 5) Fallback: проверка в БД (единственный SELECT)
         try {
             Object found = em.find(entityClass, id);
             return found != null;
         } catch (IllegalArgumentException ex) {
-            // на всякий случай — если find не поддерживает такой класс, считаем update=false
+            // на всякий випадок — якщо find не підтримує такий клас, вважаємо update=false
             return false;
         }
     }
 
     private Class<?> getRealClass(Object entity) {
-        // Hibernate proxies: try to unwrap, but на общем уровне — берём класс
+        // Hibernate proxies: намагаємось розгорнути, але на загальному рівні беремо клас
         return entity.getClass();
     }
 

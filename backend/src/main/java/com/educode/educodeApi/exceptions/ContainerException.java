@@ -5,10 +5,10 @@ import java.util.Collections;
 import java.util.Map;
 
 public abstract class ContainerException extends RuntimeException {
-    private final String errorCode;       // machine-friendly
-    private final String logTemplate;     // SLF4J-style, e.g. "Exec failed: exit={}, id={}"
+    private final String errorCode;
+    private final String logTemplate;
     private final Object[] logArgs;
-    private final Map<String,Object> details; // small data ok to return to UI
+    private final Map<String,Object> details;
 
     protected ContainerException(String errorCode, String technicalMessage,
                                  String logTemplate, Object[] logArgs, Map<String,Object> details) {

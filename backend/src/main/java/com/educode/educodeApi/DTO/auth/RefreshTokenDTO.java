@@ -1,10 +1,6 @@
 package com.educode.educodeApi.DTO.auth;
 
-/**
- * Клас DTO для оновлення токенів доступу та оновлення.
- */
 public class RefreshTokenDTO {
-    // Поля для зберігання токену оновлення, токену доступу та назви пристрою
     private String refreshToken, accessToken, deviceName;
 
     public String getRefreshToken() {

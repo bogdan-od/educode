@@ -1,14 +1,9 @@
-# Використовуємо офіційний образ Golang версії 1.20 як базовий
 FROM golang:1.20
 
-# Встановлюємо робочу директорію в контейнері
 WORKDIR /app
 
-# Копіюємо скрипт entrypoint.sh в робочу директорію контейнера
-COPY entrypoint.sh /app/entrypoint.sh
+COPY entrypoint.sh /scripts/entrypoint.sh
 
-# Створюємо файл конфігурації з версією Go
-RUN echo "go 1.20" > config.txt
+RUN echo "go 1.20" > /scripts/language.conf && chmod 0555 /scripts/entrypoint.sh
 
-# Встановлюємо точку входу для контейнера
 ENTRYPOINT ["sh", "-c"]

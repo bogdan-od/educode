@@ -10,10 +10,10 @@ import java.util.Set;
 public record InvitationCreateDTO(
         @NotEmpty(message = "Список ролей не може бути порожнім")
         Set<String> roles,
-        LocalDateTime expiresAt, // Nullable - вечное
+        LocalDateTime expiresAt,
         @NotNull(message = "Тип запрошення є обов'язковим")
         InvitationType invitationType,
-        Long allowedTreeNodeId, // Обязательно для NODE_BASED
-        Set<Long> userIds, // Обязательно для SINGLE_USE и LIMITED_LIST
+        Long allowedTreeNodeId,
+        Set<Long> userIds,
         Boolean canLeave
 ) {}

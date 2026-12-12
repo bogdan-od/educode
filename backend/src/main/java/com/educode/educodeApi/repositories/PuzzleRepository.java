@@ -13,23 +13,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PuzzleRepository extends JpaRepository<Puzzle, Long> {
 
-    /**
-     * Находит все видимые задачи
-     */
     Page<Puzzle> findAllByVisibleTrue(Pageable pageable);
 
-    /**
-     * Находит задачи, доступные в TreeNode (видимые или принадлежащие узлу)
-     */
     @Query("SELECT p FROM Puzzle p " +
             "WHERE p.visible = true OR :treeNode MEMBER OF p.treeNodes " +
             "ORDER BY p.id DESC")
     Page<Puzzle> findByTreeNodeOrVisibleTrue(@Param("treeNode") TreeNode treeNode,
                                              Pageable pageable);
 
-    /**
-     * Глобальный поиск задач (только видимые + свои)
-     */
     @Query("SELECT p FROM Puzzle p WHERE " +
             "(LOWER(p.title) LIKE %:query% OR LOWER(p.description) LIKE %:query% OR LOWER(p.content) LIKE %:query%) " +
             "AND (p.visible = true OR p.user.id = :userId)")
@@ -37,9 +28,6 @@ public interface PuzzleRepository extends JpaRepository<Puzzle, Long> {
                               @Param("userId") Long userId,
                               Pageable pageable);
 
-    /**
-     * Поиск задач в TreeNode (видимые в узле + свои)
-     */
     @Query("SELECT p FROM Puzzle p " +
             "LEFT JOIN p.treeNodes tn " +
             "WHERE (LOWER(p.title) LIKE %:query% OR LOWER(p.description) LIKE %:query% OR LOWER(p.content) LIKE %:query%) " +
@@ -49,9 +37,6 @@ public interface PuzzleRepository extends JpaRepository<Puzzle, Long> {
                                   @Param("userId") Long userId,
                                   Pageable pageable);
 
-    /**
-     * Проверяет существование задачи в TreeNode
-     */
     boolean existsByTreeNodesContainingAndId(TreeNode treeNode, Long puzzleId);
 
     @Query("SELECT p FROM Puzzle p JOIN p.treeNodes tn WHERE tn.id = :treeNodeId")

@@ -11,47 +11,37 @@ import jakarta.validation.constraints.Size;
 
 import java.util.*;
 
-/**
- * DTO клас для передачі даних про задачу
- */
 public class PuzzleCreateDTO {
 
-    // Назва задачі
     @NotNull
     @Size(min = 5, message = "Назва повинна містити принаймні 5 символів")
     @Size(max = 100, message = "Назва повинна містити максимум 100 символів")
     private String title;
 
-    // Опис завдання задачі
     @NotNull
     @Size(min = 5, message = "Опис повинен містити принаймні 5 символів")
     @Size(max = 300, message = "Опис повинен містити максимум 300 символів")
     private String description;
 
-    // Основний контент задачі (умова)
     @NotNull
     @Size(min = 20, message = "Контент повинен містити принаймні 20 символів")
     @Size(max = 7000, message = "Контент повинен містити максимум 7000 символів")
     private String content;
 
-    // Часове обмеження на виконання задачі
     @NotNull
     @DecimalMin(value = "0.2", message = "Час повинен бути принаймні 0.2 секунд")
     @DecimalMax(value = "10", message = "Час повинен бути максимум 10 секунд")
     private Float timeLimit;
 
-    // Максимальна кількість балів за розв'язання
     @NotNull
     @DecimalMax(value = "200.0", inclusive = true, message = "Бали за задачу повинні бути максимум 200")
     private Float score;
 
-    // Набір тестових даних для перевірки розв'язку
     @Valid
     private Set<PuzzleDataCreateDTO> puzzleData;
 
     Long checkerId;
 
-    // Тип задачі
     @NotNull
     @Convert(converter = TaskTypeConverter.class)
     private TaskType taskType = TaskType.NON_INTERACTIVE;
@@ -59,21 +49,9 @@ public class PuzzleCreateDTO {
     @NotNull
     private Boolean visible;
 
-    /**
-     * Конструктор за замовчуванням для створення порожнього об'єкту PuzzleDTO
-     */
     public PuzzleCreateDTO() {
     }
 
-    /**
-     * Конструктор для створення об'єкту PuzzleDTO з усіма необхідними полями
-     * @param title Назва головоломки
-     * @param description Опис головоломки
-     * @param content Зміст головоломки
-     * @param timeLimit Обмеження часу на вирішення
-     * @param score Максимальний бал за вирішення
-     * @param puzzleData Набір тестових даних для задачі
-     */
     public PuzzleCreateDTO(String title, String description, String content, Float timeLimit, Float score, Set<PuzzleDataCreateDTO> puzzleData) {
         this.title = title;
         this.description = description;

@@ -11,9 +11,6 @@ import java.util.List;
 @Repository
 public interface NodeRepository extends JpaRepository<Node, Long> {
 
-    /**
-     * Находит Node по TreeNode
-     */
     Node findByTreeNode(TreeNode treeNode);
 
     @EntityGraph(attributePaths = "treeNode")

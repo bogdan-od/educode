@@ -1,10 +1,7 @@
-<!-- Головний компонент для відображення списку задач -->
 <template>
     <h1>Задачі різної складності</h1>
     <hr>
-    <!-- Панель керування з пагінацією та сортуванням -->
     <div class="pannel">
-        <!-- Блок пагінації -->
         <div class="pagination">
             <button 
                 class="pagination-btn" 
@@ -21,7 +18,6 @@
             >
                 <i class="fa fa-chevron-right"></i>
             </button>
-            <!-- Вибір кількості елементів на сторінці -->
             <div class="items-per-page">
                 <label for="pageLimitInput">Кількість на сторінці: </label>
                 <input 
@@ -34,7 +30,6 @@
                 >
             </div> 
         </div>
-        <!-- Блок сортування -->
         <div class="sorting">
             <h3>Сортувати за: </h3>
             <select v-model="sortBy">
@@ -53,7 +48,6 @@
     </div>
     
     <hr>
-    <!-- Список задач -->
     <div class="puzzles">
         <div class="puzzle" v-for="puzzle in puzzles" :key="puzzle.id">
             <div class="puzzle-header">
@@ -82,18 +76,16 @@ export default {
     components: {
         LinkBtn,
     },
-    // Початковий стан компонента
     data() {
         return {
-            puzzles: [], // Масив задач
-            page: 1, // Поточна сторінка
-            sortBy: 'id', // Поле для сортування
-            sortOrder: 'desc', // Порядок сортування
-            hasNext: false, // Чи є наступна сторінка
-            pageLimit: 10, // Кількість елементів на сторінці
+            puzzles: [],
+            page: 1,
+            sortBy: 'id',
+            sortOrder: 'desc',
+            hasNext: false,
+            pageLimit: 10,
         }
     },
-    // Відслідковування змін для оновлення списку
     watch: {
         sortBy() {
             this.updatePuzzles();
@@ -106,16 +98,13 @@ export default {
         }
     },
     methods: {
-        // Метод оновлення списку задач
         async updatePuzzles() {
-            // Перевірка коректності значення pageLimit
-            if (Number(this.pageLimit) == NaN || this.pageLimit < 1) {
+            if (Number.isNaN(Number(this.pageLimit)) || this.pageLimit < 1) {
                 this.pageLimit = 10;
             }
             
             const self = this;
 
-            // Запит до API для отримання задач
             await apiClient.get('/puzzles/all', {
                 params: {
                     page: this.page,
@@ -133,7 +122,6 @@ export default {
                 });
         },
     },
-    // Ініціалізація компонента при монтуванні
     mounted() {
         this.page = this.$route.params.page || 1;
         this.updatePuzzles();
@@ -145,7 +133,6 @@ export default {
 @import '@/assets/scss/variables.scss';
 @import '@/assets/scss/mixins.scss';
 
-// Стилі для панелі керування
 .pannel {
     @include display-flex($justify-content: space-between);
     gap: 10px;
@@ -153,12 +140,10 @@ export default {
     padding: 10px;
     background-color: var(--weak-color);
 
-    // Стилі для блоку пагінації
     .pagination {
         @include display-flex($align-items: center);
         gap: 10px;
 
-        // Стилі для кнопок пагінації
         button.pagination-btn {
             @include display-flex($justify-content: center);
             display: inline-flex;
@@ -180,12 +165,10 @@ export default {
             }
         }
 
-        // Стилі для блоку вибору кількості елементів
         .items-per-page {
             @include display-flex($align-items: center);
             gap: 10px;
 
-            // Стилі для поля введення
             input {
                 width: 50px;
                 height: 30px;
@@ -195,14 +178,12 @@ export default {
                 padding: 5px;
                 transition: background-color 0.2s ease-in-out;
 
-                // Видалення кнопок спінера для Chrome, Safari, Edge, Opera
                 &::-webkit-outer-spin-button,
                 &::-webkit-inner-spin-button {
                     -webkit-appearance: none;
                     margin: 0;
                 }
                 
-                // Видалення кнопок спінера для Firefox
                 &[type="number"] {
                     -moz-appearance: textfield;
                     appearance: textfield;
@@ -210,13 +191,11 @@ export default {
             }
         }
         
-        // Відступи між елементами пагінації
         *:not(:last-child) {
             margin-right: 10px;
         }
     }
 
-    // Стилі для селектів сортування
     select {
         background-color: var(--weak-color);
         border: none;
@@ -232,12 +211,10 @@ export default {
     }
 }
 
-// Стилі для списку задач
 .puzzles {
     @include display-flex($flex-direction: column);
     gap: 20px;
     
-    // Стилі для окремої задачі
     .puzzle {
         width: 100%;
         padding: 15px;

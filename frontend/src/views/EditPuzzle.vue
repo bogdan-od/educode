@@ -1,8 +1,6 @@
-<!-- Основна форма для редагування задачі -->
 <template>
     <h1>Редагування задачі</h1>
     <form @submit.prevent="updatePuzzle" class="main-form" v-if="!loading && isOwner">
-        <!-- Поле для введення назви задачі -->
         <div class="form-group">
             <div><i class="fa-solid fa-magnifying-glass"></i></div>
             <input type="text" v-model="values.title" name="title" id="title" placeholder="Назва" required>
@@ -10,7 +8,6 @@
             <p class="hint error">{{ errors.title }}</p>
         </div>
         
-        <!-- Поле для введення опису задачі -->
         <div class="form-group">
             <div><i class="fa-solid fa-align-left"></i></div>
             <textarea v-model="values.description" name="description" id="description" placeholder="Опис" required></textarea>
@@ -18,7 +15,6 @@
             <p class="hint error">{{ errors.description }}</p>
         </div>
         
-        <!-- Редактор тексту задачі з використанням QuillEditor -->
         <div class="form-group">
             <div><i class="fa-solid fa-file-lines"></i></div>
             <QuillEditor :onUpdate="(val) => {values.content = val}" :value="values.content"/>
@@ -26,7 +22,6 @@
             <p class="hint error">{{ errors.content }}</p>
         </div>
         
-        <!-- Поле для встановлення обмеження часу -->
         <div class="form-group">
             <div><i class="fa-solid fa-clock"></i></div>
             <input type="text" v-model="values.timeLimit" name="timeLimit" id="timeLimit" placeholder="Обмеження часу" required>
@@ -34,7 +29,6 @@
             <p class="hint error">{{ errors.timeLimit }}</p>
         </div>
 
-        <!-- Поле для включення/виключення задачі -->
         <div class="form-group-checkbox">
             <input type="checkbox" v-model="values.enabled" name="enabled" id="enabled">
             <label for="enabled">
@@ -46,7 +40,6 @@
             </label>
         </div>
 
-        <!-- Поле для visible/invisible задачі -->
         <div class="form-group-checkbox">
             <input type="checkbox" v-model="values.visible" name="visible" id="visible" :disabled="!hasGlobalPermission('PUBLISH_PUZZLE')">
             <label for="visible" :title="hasGlobalPermission('PUBLISH_PUZZLE') ? 'Опублікувати задачу?' : 'Ви не можете опублікувати задачу - тільки створити'">
@@ -65,7 +58,6 @@
                 <h3>Тест кейс #{{ index + 1 }}</h3>
                 <br>
                 
-                <!-- Поле для введення вхідних даних тесту -->
                 <div class="form-group">
                     <div><i class="fa-solid fa-keyboard"></i></div>
                     <textarea v-model="testCase.input" :name="'input' + index" :id="'input' + index" placeholder="Вхідні дані" required></textarea>
@@ -87,7 +79,6 @@
                     </div>
                 </template>
 
-                <!-- Поле для введення очікуваних вихідних даних -->
                 <div class="form-group" v-if="puzzleType === 'NON_INTERACTIVE' || (puzzleType === 'OUTPUT_CHECKING' && !testCase.useChecker)">
                     <div><i class="fa-solid fa-keyboard"></i></div>
                     <textarea v-model="testCase.output" :name="'output' + index" :id="'output' + index" placeholder="Вихідні дані" :required="puzzleType === 'NON_INTERACTIVE'"></textarea>
@@ -95,7 +86,6 @@
                     <p class="hint error">{{ errors.puzzleData && errors.puzzleData[index]?.output }}</p>
                 </div>
 
-                <!-- Поле для відображення балів за тест (disabled) -->
                 <div class="form-group">
                     <div><i class="fa-solid fa-star"></i></div>
                     <input type="text" :value="testCase.score" :name="'score' + index" :id="'score' + index" placeholder="Бали за тест" disabled>
@@ -106,7 +96,6 @@
             <p class="hint error">{{ errors.puzzleData }}</p>
             <br>
             
-            <!-- Поле для відображення загальної кількості балів -->
             <div class="form-group">
                 <div><i class="fa-solid fa-star"></i></div>
                 <input type="text" :value="totalScore" id="total_score" placeholder="Бали за задачу" disabled>
@@ -114,7 +103,6 @@
             </div>
             <br>
             
-            <!-- Поле для відображення кількості прикладів -->
             <div class="form-group">
                 <div><i class="fa-solid fa-chalkboard-user"></i></div>
                 <input type="text" :value="exampleTestCasesCount" id="example_testcases_count" placeholder="Кількість тест кейсів, що будуть показані як приклади" disabled>
@@ -128,7 +116,6 @@
             <h3>Налаштування {{ puzzleType === 'FULL_INTERACTIVE' ? 'інтерактивної задачі' : 'динамічної перевірки' }}</h3>
             <br>
 
-            <!-- Вибір нового checker'а з існуючих -->
             <ApiSearchSelector
                 v-model="values.checkerId"
                 apiUrl="/checker/autocomplete" 
@@ -144,7 +131,6 @@
             </div>
         </template>
 
-        <!-- Поле для відображення балів за задачу -->
         <div class="form-group" v-if="puzzleType === 'FULL_INTERACTIVE'">
             <div><i class="fa-solid fa-star"></i></div>
             <input type="text" :value="maxScore" name="maxScore" id="maxScore" placeholder="Максимальні бали за задачу" disabled>
@@ -152,20 +138,17 @@
         </div>
 
         <br>
-        <!-- Кнопка для відправки форми -->
         <LinkBtn role="btn" type="submit" img="waves1.svg" bold="true" anim="go" :disabled="!form_valid">
             <i class="fa-regular fa-pen-to-square"></i> Оновити
         </LinkBtn>
         
         <br><br>
         
-        <!-- Кнопка для видалення задачі -->
         <LinkBtn role="btn" type="button" img="wave2.svg" anim="bg-scale" @click="showDeleteConfirmation">
             <i class="fa-solid fa-trash"></i> Видалити задачу
         </LinkBtn>
     </form>
 
-    <!-- Індикатор завантаження -->
     <Preloader v-else-if="loading"/>
 
     <div v-else class="error-page">
@@ -184,13 +167,11 @@
     />
 </template>
 
-<!-- Імпортуємо стандартні стилі форми -->
 <style lang="scss" src="@/assets/scss/std_form.scss" scoped></style>
 
 <style lang="scss" scoped>
 @import "@/assets/scss/variables.scss";
 
-// Встановлюємо ширину форми та заголовка
 form.main-form, h1 {
     width: 100%;
     max-width: 800px;
@@ -221,7 +202,6 @@ const store = useStore()
 const router = useRouter()
 const route = useRoute()
 
-// Реактивні дані
 const values = reactive({
     title: '',
     description: '',
@@ -264,7 +244,6 @@ const isOwner = ref(false);
 const currentUsername = computed(() => store.getters.getCurrentUsername);
 const canPublish = computed(() => isOwner.value && hasGlobalPermission('PUBLISH_PUZZLE'));
 
-// Computed properties
 const totalScore = computed(() => {
     if (puzzleType.value === 'FULL_INTERACTIVE') return maxScore.value
     let score = 0
@@ -282,7 +261,6 @@ const exampleTestCasesCount = computed(() => {
     ).length
 })
 
-// Methods
 const isFloat = (str) => {
     return !isNaN(str) && !isNaN(parseFloat(str))
 }
@@ -297,7 +275,6 @@ const loadPuzzle = async () => {
         isOwner.value = puzzle.author === currentUsername.value;
 
         if (!isOwner.value) {
-            // Если не владелец, не загружаем данные в форму
             loading.value = false;
             return; 
         }
@@ -322,7 +299,6 @@ const loadPuzzle = async () => {
         if (puzzle.checkerId) {
             values.checkerId = puzzle.checkerId
 
-            // Загружаем текст для ApiSearchSelector
             try {
                  const checkerRes = await apiClient.get(`/checker/get/${puzzle.checkerId}`);
                  initialCheckerText.value = checkerRes.data.name;
@@ -399,7 +375,6 @@ const deletePuzzle = async () => {
 }
 
 const validateForm = () => {
-    // Скидаємо помилки
     Object.keys(errors).forEach(key => {
         if (typeof errors[key] === 'string') {
             errors[key] = ''
@@ -408,32 +383,27 @@ const validateForm = () => {
     
     form_valid.value = true
     
-    // Перевірка назви
     if (values.title.length < 5 || values.title.length > 100) {
         errors.title = 'Назва повинна містити від 5 до 100 символів'
         form_valid.value = false
     }
 
-    // Перевірка опису
     if (values.description.length < 5 || values.description.length > 300) {
         errors.description = 'Опис повинен містити від 5 до 300 символів'
         form_valid.value = false
     }
 
-    // Перевірка тексту задачі
     if (values.content.length < 20 || values.content.length > 7000) {
         errors.content = 'Текст задачі повинен містити від 20 до 7000 символів'
         form_valid.value = false
     }
 
-    // Перевірка обмеження часу
     const timeLimit = parseFloat(values.timeLimit)
     if (!isFloat(values.timeLimit) || timeLimit < 0.2 || timeLimit > 10) {
         errors.timeLimit = 'Обмеження часу повинно бути від 0.2 до 10'
         form_valid.value = false
     }
 
-    // Валідація тест кейсів
     if (puzzleType.value === 'NON_INTERACTIVE' || puzzleType.value === 'OUTPUT_CHECKING') {
         for (let i = 0; i < values.puzzleData.length; i++) {
             const testCase = values.puzzleData[i]
@@ -456,12 +426,10 @@ const validateForm = () => {
     }
 }
 
-// Watchers
 watch(values, () => {
     validateForm()
 }, { deep: true })
 
-// Lifecycle hooks
 onMounted(async () => {
     await Promise.all([
         loadPuzzle(),

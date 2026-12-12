@@ -50,10 +50,10 @@ const route = useRoute();
 
 const homeworks = ref([]);
 const loading = ref(true);
-const loadingMore = ref(false); // Loader for "load more"
+const loadingMore = ref(false);
 const error = ref('');
 const hasNext = ref(false);
-const currentPage = ref(1); // Internal page tracking
+const currentPage = ref(1);
 
 const fetchHomeworks = async (page = 1) => {
     if (page === 1) {
@@ -92,7 +92,6 @@ const loadMore = () => {
     }
 };
 
-// Initial load
 onMounted(() => {
     fetchHomeworks(1);
 });

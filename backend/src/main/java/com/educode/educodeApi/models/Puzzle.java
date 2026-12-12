@@ -7,53 +7,38 @@ import jakarta.persistence.*;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Клас, що представляє сутність задачі в додатку.
- * Містить основну інформацію про завдання, включаючи назву, опис, вміст, часові обмеження та тестові дані.
- */
 @Entity
 @Table(name="puzzles")
 public class Puzzle {
-    // Унікальний ідентифікатор задачі
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Назва задачі
     private String title;
 
-    // Опис завдання задачі
     private String description;
 
-    // Основний контент задачі (умова)
     @Column(columnDefinition = "TEXT")
     private String content;
 
-    // Користувач, який створив задачу
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // Часове обмеження на виконання задачі
     private Float timeLimit;
 
-    // Набір тестових даних для перевірки розв'язку
     @OneToMany(mappedBy = "puzzle", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<PuzzleData> puzzleData = new HashSet<>();
 
-    // Максимальна кількість балів за розв'язання
     private Float score;
 
-    // Набір рішень, наданих користувачами
     @OneToMany(mappedBy = "puzzle", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Decision> decisions = new HashSet<>();
 
-    // Програма, що перевіряє рішення користувача
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "checker_id")
     private Checker checker;
 
-    // Тип задачі
     @Convert(converter = TaskTypeConverter.class)
     @Column(columnDefinition = "TINYINT NOT NULL DEFAULT 0", nullable = false)
     private TaskType taskType = TaskType.NON_INTERACTIVE;
@@ -75,26 +60,9 @@ public class Puzzle {
     )
     private Set<TreeNode> treeNodes = new HashSet<>();
 
-    /**
-     * Конструктор за замовчуванням для створення нового екземпляру задачі
-     */
     public Puzzle() {
     }
 
-    /**
-     * Конструктор для створення задачі з усіма параметрами
-     * @param id унікальний ідентифікатор
-     * @param title назва задачі
-     * @param description опис задачі
-     * @param content контент задачі
-     * @param user користувач-автор
-     * @param timeLimit часове обмеження
-     * @param puzzleData тестові дані
-     * @param score максимальний бал
-     * @param decisions рішення користувачів
-     * @param checker програма, що перевіряє
-     * @param taskType тип задачі
-     */
     public Puzzle(Long id, String title, String description, String content, User user, Float timeLimit, Set<PuzzleData> puzzleData, Float score, Set<Decision> decisions, Checker checker, TaskType taskType, Boolean enabled, Boolean visible) {
         this.id = id;
         this.title = title;

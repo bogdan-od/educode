@@ -12,19 +12,36 @@ import com.educode.educodeApi.properties.ContainerProperties;
 import com.educode.educodeApi.properties.DockerProperties;
 import com.educode.educodeApi.utils.FileManagementUtil;
 import com.educode.educodeApi.utils.ProcessRunner;
-import com.educode.educodeApi.utils.StringCollector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeoutException;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 @Service
 public class DockerClient {
+
+    private static final Duration DOCKER_START_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration DOCKER_BUILD_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration DOCKER_REMOVE_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration EXEC_TIMEOUT_GRACE = Duration.ofSeconds(5);
+    private static final String TIMEOUT_PROGRAM = "/usr/bin/timeout";
+    private static final int TIMEOUT_EXIT_CODE = 137;
+    private static final String TIMEOUT_DIAGNOSTIC = "timeout: sending signal KILL to command '/scripts/entrypoint.sh'";
+    private static final int MAX_OUTPUT_BYTES = 1024 * 1024;
+    private static final String RUNNER_LABEL = "type=code-runner";
 
     private final FileManagementUtil fileManagementUtil;
     private final ProcessRunner processRunner;
@@ -52,14 +69,14 @@ public class DockerClient {
         String containerName = UUID.randomUUID().toString();
         log.trace("Generated container name: {}", containerName);
 
-        Path executionDirectory = fileManagementUtil.createTempDirectory("educode_code_run_");
+        Path executionDirectory = fileManagementUtil.createBoundedTmpfsDirectory(
+                Path.of(dockerProperties.getWorkspace()), dockerProperties.getWorkspaceMaxBytes(), "educode_code_run_");
         log.trace("Created execution directory: {}", executionDirectory);
 
-        Path sourceCodeFile = fileManagementUtil.createFile(executionDirectory.resolve("source"));
-        Path inputFile = executionDirectory.resolve("input");
-        Path outputFile = executionDirectory.resolve("output");
-
         try {
+            Path sourceCodeFile = fileManagementUtil.createFile(executionDirectory.resolve("source"));
+            Path inputFile = executionDirectory.resolve("input");
+            Path outputFile = executionDirectory.resolve("output");
             if (taskType == TaskType.NON_INTERACTIVE || taskType == TaskType.OUTPUT_CHECKING) {
                 log.trace("Creating regular input/output files for task type: {}", taskType);
                 fileManagementUtil.createFile(inputFile);
@@ -82,24 +99,19 @@ public class DockerClient {
 
             ProcessBuilder createContainer = new ProcessBuilder(
                     "docker", "run", "--name", containerName, String.format("--memory=%dm", memoryLimit),
-                    "--cpus=1", "--pids-limit=50", "--rm",
+                    "--cpus=1", "--pids-limit=50", "--shm-size=20m", "--rm",
                     "--security-opt", String.format("seccomp=%s", dockerProperties.getSeccompProfile()), "--cap-drop=ALL",
                     "--read-only", "--tmpfs", "/tmp:size=20m,nr_inodes=2048,noexec", "--tmpfs", "/run:size=20m,nr_inodes=2048,noexec",
                     "--tmpfs", "/var/tmp:size=20m,nr_inodes=2048,noexec",
                     "--tmpfs", "/app:size=100m,nr_inodes=2048,mode=0755,uid=65534,gid=65534,exec",
                     "--security-opt", "no-new-privileges", String.format("--memory-swap=%dm", memoryLimit),
                     "--hostname=sandbox", "--workdir=/app", "--device-read-bps=/dev/zero:1mb", "--device-write-bps=/dev/zero:1mb",
-                    "--label=\"type=code-runner\"", "--volume", String.format("%s:/code/source:ro", sourceCodeFile.toAbsolutePath()),
+                    "--label", RUNNER_LABEL, "--volume", String.format("%s:/code/source:ro", sourceCodeFile.toAbsolutePath()),
                     "--volume", String.format("%s:/code/input:ro", inputFile.toAbsolutePath()), "--volume", String.format("%s:/code/output:rw", outputFile.toAbsolutePath()),
                     "--user", "nobody:nogroup",
                     "-d", "--network", "none", dockerImage, "sleep 300"
             );
-            createContainer.environment().put("DOCKER_HOST", dockerProperties.getHost());
-            log.trace("Starting docker run process for container: {}", containerName);
-
-            Process createProcess = createContainer.start();
-
-            ProcessResult createResult = processRunner.runProcess(createProcess, new StringCollector(), new StringCollector(), null);
+            ProcessResult createResult = runDockerForContainer(createContainer, containerName, DOCKER_START_TIMEOUT);
             if (!createResult.isSuccess()) {
                 log.error("Failed to create container {}: exit code {}, error: {}",
                         containerName, createResult.exitCode(), createResult.getErrorMessage());
@@ -118,16 +130,11 @@ public class DockerClient {
         }
     }
 
-    public void compileCode(ContainerInformation containerInformation) throws IOException {
+    public void compileCode(ContainerInformation containerInformation) throws IOException, InterruptedException {
         log.debug("Compiling code in container: {}", containerInformation.containerName());
 
-        ProcessBuilder buildContainer = new ProcessBuilder(
-                "docker", "exec", "-i", containerInformation.containerName(), "/scripts/entrypoint.sh", "build", "/code"
-        );
-        buildContainer.environment().put("DOCKER_HOST", dockerProperties.getHost());
-
-        Process buildProcess = buildContainer.start();
-        ProcessResult buildResult = processRunner.runProcess(buildProcess, new StringCollector(), new StringCollector(), null);
+        ProcessResult buildResult = runInContainer(containerInformation.containerName(), DOCKER_BUILD_TIMEOUT,
+                "build", "/code");
 
         Path executionDirectory = Paths.get(containerInformation.tmpDirPath());
 
@@ -150,7 +157,7 @@ public class DockerClient {
         }
     }
 
-    public String compileAndSaveBinary(String lang, String langVersion, String code, String outputBinaryPrefix, Long maxBytesFileSize) throws IOException {
+    public String compileAndSaveBinary(String lang, String langVersion, String code, String outputBinaryPrefix, Long maxBytesFileSize) throws IOException, InterruptedException {
         log.debug("Compiling and saving binary for language={}, version={}, outputPrefix={}",
                 lang, langVersion, outputBinaryPrefix);
 
@@ -161,36 +168,31 @@ public class DockerClient {
 
         log.trace("Using container: {}, directory: {}, image: {}", containerName, directoryName, dockerImage);
 
-        Path executionDirectory = fileManagementUtil.createTempDirectory("educode_code_run_");
-        Path sourceCodeFile = fileManagementUtil.createFile(executionDirectory.resolve("source"));
-        fileManagementUtil.writeStringToFile(sourceCodeFile, code);
-
-        Path outputBinaryDirectory = fileManagementUtil.createDirectory(Paths.get(outputBinaryPrefix).resolve(directoryName));
-        log.trace("Created binary output directory: {}", outputBinaryDirectory);
-
+        Path executionDirectory = fileManagementUtil.createBoundedTmpfsDirectory(
+                Path.of(dockerProperties.getWorkspace()), dockerProperties.getWorkspaceMaxBytes(), "educode_code_run_");
+        Path outputBinaryDirectory = Path.of(outputBinaryPrefix).resolve(directoryName);
+        boolean outputCreated = false;
         try {
-            if (fileManagementUtil.supportsPosixFilePermissions(sourceCodeFile)) {
-                fileManagementUtil.setPosixFilePermissions(sourceCodeFile, PosixFilePermissions.fromString("r--r--r--")); // 0444
-                fileManagementUtil.setPosixFilePermissions(outputBinaryDirectory, PosixFilePermissions.fromString("rwxrwxrwx")); // 0777
-            }
+            Path sourceCodeFile = fileManagementUtil.createFile(executionDirectory.resolve("source"));
+            fileManagementUtil.writeStringToFile(sourceCodeFile, code);
+            Path stagingDirectory = fileManagementUtil.createDirectory(executionDirectory.resolve("build"));
+            fileManagementUtil.setPosixFilePermissions(sourceCodeFile, PosixFilePermissions.fromString("r--r--r--"));
+            fileManagementUtil.setPosixFilePermissions(stagingDirectory, PosixFilePermissions.fromString("rwxrwxrwx"));
 
             ProcessBuilder createContainer = new ProcessBuilder(
                     "docker", "run", "--name", containerName, String.format("--memory=%dm", memoryLimit),
-                    "--cpus=1", "--pids-limit=50", "--rm",
+                    "--cpus=1", "--pids-limit=50", "--shm-size=20m", "--rm",
                     "--security-opt", String.format("seccomp=%s", dockerProperties.getSeccompProfile()), "--cap-drop=ALL",
                     "--read-only", "--tmpfs", "/tmp:size=20m,nr_inodes=2048,noexec", "--tmpfs", "/run:size=20m,nr_inodes=2048,noexec",
                     "--tmpfs", "/var/tmp:size=20m,nr_inodes=2048,noexec",
-                    "--volume", String.format("%s:/app:rw", outputBinaryDirectory.toAbsolutePath()),
+                    "--volume", String.format("%s:/app:rw", stagingDirectory.toAbsolutePath()),
                     "--security-opt", "no-new-privileges", String.format("--memory-swap=%dm", memoryLimit),
                     "--hostname=sandbox", "--workdir=/app", "--device-read-bps=/dev/zero:1mb", "--device-write-bps=/dev/zero:1mb",
-                    "--label=\"type=code-runner\"", "--volume", String.format("%s:/code/source:ro", sourceCodeFile.toAbsolutePath()),
+                    "--label", RUNNER_LABEL, "--volume", String.format("%s:/code/source:ro", sourceCodeFile.toAbsolutePath()),
                     "--user", "nobody:nogroup",
                     "-d", "--network", "none", dockerImage, "sleep 300"
             );
-            createContainer.environment().put("DOCKER_HOST", dockerProperties.getHost());
-
-            Process createProcess = createContainer.start();
-            ProcessResult createResult = processRunner.runProcess(createProcess, new StringCollector(), new StringCollector(), null);
+            ProcessResult createResult = runDockerForContainer(createContainer, containerName, DOCKER_START_TIMEOUT);
 
             if (!createResult.isSuccess()) {
                 log.error("Failed to create binary compilation container {}: exit code {}, error: {}",
@@ -208,12 +210,17 @@ public class DockerClient {
                 deleteContainer(containerName);
             }
 
+            fileManagementUtil.createDirectory(outputBinaryDirectory);
+            outputCreated = true;
+            fileManagementUtil.copyRegularFiles(stagingDirectory, outputBinaryDirectory, maxBytesFileSize);
             return directoryName;
         } catch (Exception e) {
-            try {
-                fileManagementUtil.deleteDirectoryFiles(outputBinaryDirectory);
-            } catch (Exception cleanupEx) {
-                log.warn("Failed to cleanup output directory after failure", cleanupEx);
+            if (outputCreated) {
+                try {
+                    fileManagementUtil.deleteDirectoryFiles(outputBinaryDirectory);
+                } catch (IOException cleanupEx) {
+                    e.addSuppressed(cleanupEx);
+                }
             }
             throw e;
         } finally {
@@ -248,25 +255,21 @@ public class DockerClient {
 
         ProcessBuilder createContainer = new ProcessBuilder(
                 "docker", "run", "--name", containerName, String.format("--memory=%dm", memoryLimit),
-                "--cpus=1", "--pids-limit=50", "--rm",
+                "--cpus=1", "--pids-limit=50", "--shm-size=20m", "--rm",
                 "--security-opt", String.format("seccomp=%s", dockerProperties.getSeccompProfile()), "--cap-drop=ALL",
                 "--read-only", "--tmpfs", "/tmp:size=20m,nr_inodes=2048,noexec", "--tmpfs", "/run:size=20m,nr_inodes=2048,noexec",
                 "--tmpfs", "/var/tmp:size=20m,nr_inodes=2048,noexec",
                 "--volume", String.format("%s:/app:ro", codePath),
                 "--security-opt", "no-new-privileges", String.format("--memory-swap=%dm", memoryLimit),
                 "--hostname=sandbox", "--workdir=/app", "--device-read-bps=/dev/zero:1mb", "--device-write-bps=/dev/zero:1mb",
-                "--label=\"type=code-runner\"", "--volume", String.format("%s:/code/result:rw", resultFile.toAbsolutePath()),
+                "--label", RUNNER_LABEL, "--volume", String.format("%s:/code/result:rw", resultFile.toAbsolutePath()),
                 // Since this process must communicate with the main process, inputFile (FIFO) is input for that process and output for this one, and same goes for outputFile - so this is not a bug
                 "--volume", String.format("%s:/code/input:ro", outputFile.toAbsolutePath()), "--volume", String.format("%s:/code/output:rw", inputFile.toAbsolutePath()),
                 "--volume", String.format("%s:/code/checker.log:rw", checkerLogFile.toAbsolutePath()),
                 "--user", "nobody:nogroup",
                 "-d", "--network", "none", dockerImage, "sleep 300"
         );
-        createContainer.environment().put("DOCKER_HOST", dockerProperties.getHost());
-
-        log.trace("Starting checker container creation");
-        Process createProcess = createContainer.start();
-        ProcessResult createResult = processRunner.runProcess(createProcess, new StringCollector(), new StringCollector(), null);
+        ProcessResult createResult = runDockerForContainer(createContainer, containerName, DOCKER_START_TIMEOUT);
 
         if (!createResult.isSuccess()) {
             log.error("Failed to create checker container {}: exit code {}, error: {}",
@@ -279,7 +282,11 @@ public class DockerClient {
     }
 
     public String executeCode(ContainerInformation containerInformation, String inputData, float timeLimit, TaskType taskType, ContainerType containerType) throws Exception {
-        final double finalTimeLimit = timeLimit * 1000.0f;
+        if (!Float.isFinite(timeLimit) || timeLimit <= 0) {
+            throw new IllegalArgumentException("Execution time limit must be positive and finite");
+        }
+        Duration timeout = Duration.ofMillis(Math.max(1, Math.round(timeLimit * 1000.0)));
+        boolean usesOutputFile = taskType != TaskType.FULL_INTERACTIVE;
         final String containerName = containerInformation.containerName();
         log.debug("Executing code in container: {}, type: {}, timeLimit: {}s", containerName, containerType, timeLimit);
 
@@ -294,106 +301,98 @@ public class DockerClient {
             fileManagementUtil.writeStringToFile(inputFile, inputData);
         }
 
-        // Запуск коду в контейнері за допомогою entrypoint.sh з опцією run
-        ProcessBuilder startContainer = new ProcessBuilder(
-                "docker", "exec", "-i", containerName, "/scripts/entrypoint.sh", "run", "/code", containerType.getScriptRunType()
-        );
-        startContainer.environment().put("DOCKER_HOST", dockerProperties.getHost());
+        ProcessResult execution = runInContainer(containerName, timeout,
+                "run", "/code", containerType.getScriptRunType());
+        if (!execution.isSuccess()) {
+            String diagnostic = execution.getErrorMessage();
+            if (diagnostic.isBlank() && usesOutputFile) {
+                diagnostic = readOutput(outputFile);
+            }
+            throw new ContainerExecutionException(diagnostic, execution.exitCode());
+        }
+        return usesOutputFile ? readOutput(outputFile) : null;
+    }
 
-        log.trace("Starting code execution process for container: {}", containerName);
-        Process containerProcess = startContainer.start();
-        long startTime = System.currentTimeMillis();
-        Exception[] endException = new Exception[1];
+    private String readOutput(Path outputFile) throws IOException {
+        try (var output = Files.newInputStream(outputFile)) {
+            byte[] bytes = output.readNBytes(MAX_OUTPUT_BYTES + 1);
+            if (bytes.length > MAX_OUTPUT_BYTES) {
+                throw new ContainerExecutionException("Output exceeds " + MAX_OUTPUT_BYTES + " bytes", 1);
+            }
+            return new String(bytes, UTF_8);
+        }
+    }
 
-        // Потік для відстеження часу виконання
-        Thread timeThread = new Thread(() -> {
+    private ProcessResult runInContainer(String containerName, Duration timeout, String... arguments)
+            throws IOException, InterruptedException {
+        var command = new ArrayList<>(List.of("docker", "exec", "-e", "LC_ALL=C",
+                containerName, TIMEOUT_PROGRAM, "--verbose", "--signal=KILL",
+                BigDecimal.valueOf(timeout.toMillis(), 3).toPlainString() + "s",
+                "/scripts/entrypoint.sh"));
+        command.addAll(List.of(arguments));
+        try {
+            ProcessResult execution = runDocker(new ProcessBuilder(command), timeout.plus(EXEC_TIMEOUT_GRACE));
+            if (execution.exitCode() == TIMEOUT_EXIT_CODE && execution.stderr().contains(TIMEOUT_DIAGNOSTIC)) {
+                throw new ContainerTimeoutException(timeout.toMillis());
+            }
+            return execution;
+        } catch (TimeoutException e) {
+            var failure = new ContainerTimeoutException(timeout.toMillis());
+            failure.addSuppressed(e);
+            throw failure;
+        }
+    }
+
+    private ProcessResult runDockerForContainer(ProcessBuilder command, String containerName, Duration timeout)
+            throws IOException, InterruptedException {
+        try {
+            return runDocker(command, timeout);
+        } catch (TimeoutException e) {
+            var failure = new ContainerTimeoutException(timeout.toMillis());
+            failure.addSuppressed(e);
+            removeAfterFailure(containerName, failure);
+            throw failure;
+        } catch (InterruptedException e) {
             try {
-                while (System.currentTimeMillis() - startTime < finalTimeLimit) {
-                    if (!containerProcess.isAlive()) {
-                        log.trace("Container process completed within time limit");
-                        return; // Завершуємо потік, якщо контейнер завершився
-                    }
-
-                    Thread.sleep((long) (finalTimeLimit / 100));
-                }
-
-                // Якщо час вийшов, зупиняємо контейнер
-                if (System.currentTimeMillis() - startTime >= finalTimeLimit) {
-                    log.debug("Container {} execution timed out after {}ms", containerName, finalTimeLimit);
-                    containerProcess.destroy();
-                    throw new ContainerTimeoutException(Math.round(finalTimeLimit));
-                }
-            } catch (InterruptedException | ContainerTimeoutException e) {
-                endException[0] = e;
+                removeAfterFailure(containerName, e);
+            } finally {
                 Thread.currentThread().interrupt();
             }
-        });
+            throw e;
+        } catch (IOException e) {
+            removeAfterFailure(containerName, e);
+            throw e;
+        }
+    }
 
-        // Потік для читання виводу контейнера
-        Thread readThread = new Thread(() -> {
-            ProcessResult executeResult = processRunner.runProcess(containerProcess, new StringCollector(), new StringCollector(), null);
-            if (!executeResult.isSuccess()) {
-                log.error("Container {} execution failed: exit code {}, error: {}",
-                        containerName, executeResult.exitCode(), executeResult.getErrorMessage());
+    private ProcessResult runDocker(ProcessBuilder command, Duration timeout)
+            throws IOException, InterruptedException, TimeoutException {
+        command.environment().put("DOCKER_HOST", dockerProperties.getHost());
+        return processRunner.runProcess(command, timeout);
+    }
 
-                try {
-                    endException[0] = new ContainerExecutionException(!executeResult.getErrorMessage().isEmpty() ? executeResult.getErrorMessage() : (taskType != TaskType.FULL_INTERACTIVE ? fileManagementUtil.readStringFromFile(outputFile.toAbsolutePath()) : null), executeResult.exitCode());
-                } catch (IOException e) {
-                    log.error("Failed to read output file after execution failure: {}", e.getMessage());
-                    endException[0] = new ContainerExecutionException("", executeResult.exitCode());
-                }
-            } else {
-                log.trace("Container {} execution completed successfully", containerName);
-            }
-        });
-
-        timeThread.start();
-        readThread.start();
-
-        // Видалення контейнер після виконання
-        // Очікуємо завершення потоків
+    private void removeAfterFailure(String containerName, Exception failure) {
         try {
-            timeThread.join();
-        } catch (InterruptedException exception) { // Коли ми у timeThread викликаємо interrupt, то тут спрацює цей виняток
-            log.trace("Time thread interrupted for container: {}", containerName);
-            readThread.interrupt();
+            deleteContainer(containerName);
+        } catch (RuntimeException cleanupFailure) {
+            failure.addSuppressed(cleanupFailure);
         }
-
-        if (endException[0] != null)
-            throw endException[0];
-
-        String result = (taskType != TaskType.FULL_INTERACTIVE ? fileManagementUtil.readStringFromFile(outputFile.toAbsolutePath()) : null);
-        if (result != null) {
-            log.atDebug().addArgument(containerName).addArgument(result::length)
-                    .log("Container {} execution completed, output length: {} chars");
-        } else {
-            log.debug("Container {} execution completed (interactive mode)", containerName);
-        }
-
-        return result;
     }
 
     public void deleteContainer(String containerName) {
-        if (containerName == null)
+        if (containerName == null) {
             return;
-
-        // Опція -f використовується для безумовного видалення контейнера, навіть якщо він не завершився
-        ProcessBuilder removeContainer = new ProcessBuilder(
-                "docker", "rm", "-f", containerName
-        );
-        removeContainer.environment().put("DOCKER_HOST", dockerProperties.getHost());
-
+        }
         try {
-            Process process = removeContainer.start();
-            int exitCode = process.waitFor();
-            if (exitCode == 0) {
-                log.trace("Container {} deleted successfully", containerName);
-            } else {
-                log.warn("Container {} deletion completed with non-zero exit code: {}", containerName, exitCode);
+            ProcessResult removal = runDocker(new ProcessBuilder("docker", "rm", "-f", containerName), DOCKER_REMOVE_TIMEOUT);
+            if (!removal.isSuccess() && !removal.getErrorMessage().contains("No such container")) {
+                throw new IllegalStateException("Docker could not remove container " + containerName + ": " + removal.getErrorMessage());
             }
-        } catch (Exception e) {
-            log.debug("Error deleting container {}", containerName, e);
-            throw new RuntimeException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while removing container " + containerName, e);
+        } catch (IOException | TimeoutException e) {
+            throw new IllegalStateException("Could not remove container " + containerName, e);
         }
     }
 }

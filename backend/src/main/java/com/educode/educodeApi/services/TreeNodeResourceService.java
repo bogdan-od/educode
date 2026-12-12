@@ -10,9 +10,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Сервис для управления ресурсами (Puzzle и др.) в TreeNode
- */
 @Service
 public class TreeNodeResourceService {
     private final TreeNodeRepository treeNodeRepository;
@@ -26,9 +23,6 @@ public class TreeNodeResourceService {
         this.puzzleRepository = puzzleRepository;
     }
 
-    /**
-     * Добавляет Puzzle к TreeNode
-     */
     @Transactional
     public void addPuzzleToTreeNode(Puzzle puzzle, TreeNode treeNode) {
         if (puzzle == null || treeNode == null) return;
@@ -40,9 +34,6 @@ public class TreeNodeResourceService {
         }
     }
 
-    /**
-     * Удаляет Puzzle из TreeNode
-     */
     @Transactional
     public void removePuzzleFromTreeNode(Puzzle puzzle, TreeNode treeNode) {
         if (puzzle == null || treeNode == null) return;
@@ -54,36 +45,23 @@ public class TreeNodeResourceService {
         }
     }
 
-    /**
-     * Получает все Puzzle, доступные в узле (включая унаследованные)
-     */
     @Transactional(readOnly = true)
     public Page<Puzzle> getAllAccessiblePuzzles(TreeNode treeNode, Pageable pageable) {
         Page<Long> ids = treeNodeService.getAllAccessiblePuzzlesIds(treeNode, pageable);
         return new PageImpl<>(puzzleRepository.findAllById(ids), pageable, ids.getTotalElements());
     }
 
-    /**
-     * Проверяет доступность Puzzle в узле (с наследованием)
-     */
     @Transactional(readOnly = true)
     public boolean isPuzzleAccessible(TreeNode treeNode, Puzzle puzzle) {
         return treeNodeService.hasResource(treeNode, puzzle);
     }
 
-    /**
-     * Получает все Puzzle, принадлежащие напрямую этому узлу (без наследования)
-     */
     @Transactional(readOnly = true)
     public Page<Puzzle> getDirectPuzzles(TreeNode treeNode, Pageable pageable) {
         if (treeNode == null) return Page.empty();
-        // Используем новый метод репозитория
         return puzzleRepository.findDirectPuzzlesByTreeNode(treeNode.getId(), pageable);
     }
 
-    /**
-     * Копирует все ресурсы из одного узла в другой
-     */
     @Transactional
     public void copyPuzzlesFromTreeNode(TreeNode source, TreeNode target) {
         if (source == null || target == null) return;

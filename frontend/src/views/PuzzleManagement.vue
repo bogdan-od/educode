@@ -52,14 +52,14 @@ const puzzleId = route.params.id;
 const currentUser = computed(() => store.getters.getCurrentUser);
 const isOwner = computed(() => puzzle.value && currentUser.value && puzzle.value.author === currentUser.value.login);
 
-// Административные действия доступны НЕ владельцам с глобальными правами
+// Адміністративні дії доступні не власникам з глобальними правами
 const canMakeInvisible = computed(() => !isOwner.value && hasGlobalPermission('MAKE_PUZZLE_INVISIBLE'));
 const canMakeVisible = computed(() => !isOwner.value && hasGlobalPermission('MAKE_PUZZLE_VISIBLE'));
 
 const fetchPuzzle = async () => {
     loading.value = true;
     try {
-        // Используем get-edit, чтобы получить данные даже невидимой задачи
+        // Використовуємо get-edit, щоб отримати дані навіть для невидимої задачі
         const response = await apiClient.get(`/puzzles/get-edit/${puzzleId}`);
         puzzle.value = response.data;
     } catch (error) {

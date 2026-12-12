@@ -34,7 +34,6 @@ public class ProgrammingLanguageService {
     public String getDockerImage(String lang, String langVersion) {
         String serverId = getServerId(lang, langVersion);
 
-        // Перевірка підтримки мови
         if (!programmingLanguages.stream().map(ProgrammingLanguage::serverId).toList().contains(serverId))
             throw new UnsupportedLanguageException(lang);
 

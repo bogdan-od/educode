@@ -5,6 +5,7 @@ import com.educode.educodeApi.DTO.puzzle.PuzzleDTO;
 import com.educode.educodeApi.DTO.treenode.AddMemberDTO;
 import com.educode.educodeApi.DTO.treenode.UpdateMemberRolesDTO;
 import com.educode.educodeApi.enums.PermissionType;
+import com.educode.educodeApi.enums.TreeNodeType;
 import com.educode.educodeApi.exceptions.BadRequestError;
 import com.educode.educodeApi.exceptions.ForbiddenError;
 import com.educode.educodeApi.exceptions.NotFoundError;
@@ -29,9 +30,6 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * Контроллер для работы с иерархией TreeNode (общая логика для Node и Group)
- */
 @RestController
 @RequestMapping("/api/tree-node")
 public class TreeNodeController {
@@ -86,9 +84,6 @@ public class TreeNodeController {
         this.treeNodeInvitationMapper = treeNodeInvitationMapper;
     }
 
-    /**
-     * Добавить пользователя к узлу дерева
-     */
     @PostMapping("/{treeNodeId}/members/add")
     public ResponseEntity<Map<String, Object>> addMemberToTreeNode(
             @PathVariable Long treeNodeId,
@@ -119,7 +114,6 @@ public class TreeNodeController {
             isAlreadyInHierarchy = treeNodeService.isMember(treeNode.getParent(), targetUser);
         }
 
-        // Проверяем право на добавление пользователей
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.INVITE_USERS)) {
             throw new ForbiddenError("Вам не дозволено додавати користувачів до цього вузла");
         }
@@ -132,21 +126,16 @@ public class TreeNodeController {
             );
         }
 
-        // Проверяем, не является ли пользователь уже участником
         if (memberService.isMemberOfNode(targetUser, treeNode)) {
             throw new BadRequestError("Користувач вже є учасником цього вузла");
         }
 
-        // Получаем роли
-        Set<Role> roles = roleService.findRolesByTypes(addMemberDTO.roles()); // Предполагается что DTO содержит Set<Role>
+        Set<Role> roles = roleService.findRolesByTypes(addMemberDTO.roles());
         if (roles == null || roles.isEmpty()) {
             throw new BadRequestError("Потрібно вказати принаймні одну роль");
         }
 
-        Long maxPriority = treeNodeService.getMaxRolePriorityInNodeOrAncestors(treeNode, authUser);
-        if (roles.stream().anyMatch(role -> role.getPriority() > maxPriority)) {
-            throw new BadRequestError("Ви не можете призначити роль, що має пріоритет вище за ваш");
-        }
+        treeNodeService.checkAssignableRoles(treeNode, authUser, roles);
 
         boolean canLeave = addMemberDTO.canLeave() != null && addMemberDTO.canLeave();
 
@@ -160,9 +149,6 @@ public class TreeNodeController {
         ));
     }
 
-    /**
-     * Позволяет пользователю самостоятельно выйти из узла.
-     */
     @DeleteMapping("/{treeNodeId}/members/leave")
     public ResponseEntity<Map<String, Object>> leaveTreeNode(@PathVariable Long treeNodeId) {
         User authUser = userService.getAuthUserElseThrow();
@@ -190,9 +176,6 @@ public class TreeNodeController {
         return ResponseEntity.ok(Map.of("message", "Ви успішно залишили вузол"));
     }
 
-    /**
-     * Удалить пользователя из узла дерева
-     */
     @DeleteMapping("/{treeNodeId}/members/{userId}")
     public ResponseEntity<Map<String, Object>> removeMemberFromTreeNode(
             @PathVariable Long treeNodeId,
@@ -213,7 +196,6 @@ public class TreeNodeController {
             throw new BadRequestError("Не знайдено користувача за таким id");
         }
 
-        // Проверяем право на удаление пользователей
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.REMOVE_USERS)) {
             throw new ForbiddenError("Вам не дозволено видаляти користувачів з цього вузла");
         }
@@ -317,9 +299,6 @@ public class TreeNodeController {
         ));
     }
 
-    /**
-     * Изменить роли пользователя в узле
-     */
     @PutMapping("/{treeNodeId}/members/{userId}/roles")
     public ResponseEntity<Map<String, Object>> updateMemberRoles(
             @PathVariable Long treeNodeId,
@@ -346,7 +325,6 @@ public class TreeNodeController {
             throw new BadRequestError("Не знайдено користувача за таким id");
         }
 
-        // Проверяем право на управление ролями
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.ASSIGN_ROLES)) {
             throw new ForbiddenError("Вам не дозволено змінювати ролі користувачів у цьому вузлі");
         }
@@ -361,10 +339,7 @@ public class TreeNodeController {
             throw new BadRequestError("Потрібно вказати принаймні одну роль");
         }
 
-        Long maxPriority = treeNodeService.getMaxRolePriorityInNodeOrAncestors(treeNode, authUser);
-        if (newRoles.stream().anyMatch(role -> role.getPriority() > maxPriority)) {
-            throw new BadRequestError("Ви не можете призначити роль, що має пріоритет вище за ваш");
-        }
+        Long maxPriority = treeNodeService.checkAssignableRoles(treeNode, authUser, newRoles);
 
         if (!Objects.equals(targetUser.getId(), authUser.getId())) {
             Long maxTargetUserPriority = treeNodeService.getMaxRolePriorityInNodeOrAncestors(treeNode, targetUser);
@@ -375,7 +350,6 @@ public class TreeNodeController {
             }
         }
 
-        // Проверяем, что не удаляем последнего администратора
         if (authUser.getId().equals(targetUser.getId())) {
             String adminRoleName = treeNodeService.getAdminRoleName(treeNode);
 
@@ -396,9 +370,6 @@ public class TreeNodeController {
         ));
     }
 
-    /**
-     * Получить список участников узла
-     */
     @GetMapping("/{treeNodeId}/members")
     public ResponseEntity<Page<TreeNodeMemberDTO>> getTreeNodeMembers(
             @PathVariable Long treeNodeId,
@@ -416,7 +387,6 @@ public class TreeNodeController {
             throw new NotFoundError("Не знайдено вузол за таким id");
         }
 
-        // Проверяем право на просмотр участников
         if (!treeNodeService.isMember(treeNode, authUser) &&
                 !treeNodeService.hasPermission(treeNode, authUser, PermissionType.VIEW_NODE_MEMBERS)) {
             throw new ForbiddenError("Вам не дозволено переглядати учасників цього вузла");
@@ -427,9 +397,6 @@ public class TreeNodeController {
         return ResponseEntity.ok(members.map(memberMapper::toViewDTO));
     }
 
-    /**
-     * Получить разрешения пользователя в узле (с учетом наследования)
-     */
     @GetMapping("/{treeNodeId}/members/{userId}/permissions")
     public ResponseEntity<Set<PermissionType>> getMemberPermissions(
             @PathVariable Long treeNodeId,
@@ -450,21 +417,16 @@ public class TreeNodeController {
             throw new BadRequestError("Не знайдено користувача за таким id");
         }
 
-        // Проверяем право на просмотр прав
         if (!authUser.getId().equals(userId) &&
                 !treeNodeService.hasPermission(treeNode, authUser, PermissionType.VIEW_USER_ROLES)) {
             throw new ForbiddenError("Вам не дозволено переглядати права цього користувача");
         }
 
-        // Получаем все эффективные разрешения (с учетом наследования)
         Set<PermissionType> permissions = permissionService.getAllEffectivePermissions(treeNode, targetUser);
 
         return ResponseEntity.ok(permissions);
     }
 
-    /**
-     * Добавить Puzzle к узлу дерева
-     */
     @PostMapping("/{treeNodeId}/puzzles/{puzzleId}/assign")
     public ResponseEntity<Map<String, Object>> assignPuzzleToTreeNode(
             @PathVariable Long treeNodeId,
@@ -485,18 +447,15 @@ public class TreeNodeController {
             throw new BadRequestError("Не знайдено задачу за таким id");
         }
 
-        // Проверяем право на добавление задач
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.ASSIGN_PUZZLE_TO_NODE)) {
             throw new ForbiddenError("Вам не дозволено додавати задачі до цього вузла");
         }
 
-        // Проверяем, является ли пользователь автором задачи
         if (!puzzle.getUser().getId().equals(authUser.getId()) &&
                 !authUser.hasPermission(PermissionType.PUBLISH_PUZZLE)) {
             throw new ForbiddenError("Ви можете додавати до вузла тільки свої задачі");
         }
 
-        // Проверяем, не добавлена ли уже задача
         if (resourceService.isPuzzleAccessible(treeNode, puzzle)) {
             throw new BadRequestError("Задача вже додана до цього вузла");
         }
@@ -512,9 +471,6 @@ public class TreeNodeController {
         ));
     }
 
-    /**
-     * Удалить Puzzle из узла дерева
-     */
     @DeleteMapping("/{treeNodeId}/puzzles/{puzzleId}")
     public ResponseEntity<Map<String, Object>> removePuzzleFromTreeNode(
             @PathVariable Long treeNodeId,
@@ -535,15 +491,13 @@ public class TreeNodeController {
             throw new BadRequestError("Не знайдено задачу за таким id");
         }
 
-        // Проверяем право на удаление задач
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.DELETE_PUZZLE_FROM_NODE)) {
             throw new ForbiddenError("Вам не дозволено видаляти задачі з цього вузла");
         }
 
-        // Проверяем, есть ли задача в узле
         Page<Puzzle> directPuzzles = resourceService.getDirectPuzzles(treeNode, Pageable.unpaged());
         if (directPuzzles.stream().noneMatch(p -> p.getId().equals(puzzleId))) {
-            throw new BadRequestError("Задача не прикріплена безпосередньо до этого вузла");
+            throw new BadRequestError("Задача не прикріплена безпосередньо до цього вузла");
         }
 
         resourceService.removePuzzleFromTreeNode(puzzle, treeNode);
@@ -555,9 +509,6 @@ public class TreeNodeController {
         ));
     }
 
-    /**
-     * Получить все Puzzle узла (с учетом наследования или без)
-     */
     @GetMapping("/{treeNodeId}/puzzles")
     public ResponseEntity<Map<String, Object>> getTreeNodePuzzles(
             @PathVariable Long treeNodeId,
@@ -576,7 +527,6 @@ public class TreeNodeController {
             throw new NotFoundError("Не знайдено вузол за таким id");
         }
 
-        // Проверяем право на просмотр задач
         if (!treeNodeService.isMember(treeNode, authUser) &&
                 !treeNodeService.hasPermission(treeNode, authUser, PermissionType.VIEW_NODE_PUZZLES)) {
             throw new ForbiddenError("Вам не дозволено переглядати задачі цього вузла");
@@ -586,19 +536,15 @@ public class TreeNodeController {
 
         Page<Puzzle> puzzlePage;
         if (includeInherited) {
-            // Все доступные задачи (включая унаследованные)
             log.trace("Fetching inherited puzzles for treeNodeId={}", treeNodeId);
             puzzlePage = resourceService.getAllAccessiblePuzzles(treeNode, pageable);
         } else {
-            // Только задачи, напрямую привязанные к узлу
             log.trace("Fetching direct puzzles for treeNodeId={}", treeNodeId);
             puzzlePage = resourceService.getDirectPuzzles(treeNode, pageable);
         }
 
-        // Маппим страницу в DTO
         Page<PuzzleDTO> dtoPage = puzzlePage.map(puzzleMapper::toMinDTO);
 
-        // ИСПРАВЛЕНО: Возвращаем стандартизированный ответ с пагинацией
         return ResponseEntity.ok(Map.of(
                 "puzzles", dtoPage.getContent(),
                 "totalPages", dtoPage.getTotalPages(),
@@ -609,9 +555,6 @@ public class TreeNodeController {
         ));
     }
 
-    /**
-     * Получить дочерние узлы
-     */
     @GetMapping("/{treeNodeId}/children")
     public ResponseEntity<Map<String, Object>> getChildren(@PathVariable Long treeNodeId) {
         log.debug("Request to get children for treeNodeId={}", treeNodeId);
@@ -645,9 +588,6 @@ public class TreeNodeController {
         }
     }
 
-    /**
-     * Переместить узел к новому родителю
-     */
     @PutMapping("/{treeNodeId}/move")
     public ResponseEntity<Map<String, Object>> moveTreeNode(
             @PathVariable Long treeNodeId,
@@ -664,28 +604,28 @@ public class TreeNodeController {
         }
 
         TreeNode newParent = newParentId != null ? treeNodeService.findById(newParentId) : null;
-
-        // Проверяем возможность перемещения
-        if (!hierarchyService.canMoveTo(treeNode, newParent)) {
-            throw new BadRequestError("Неможливо перемістити вузол до вказаного батька");
+        if (newParentId != null && newParent == null) {
+            throw new NotFoundError("Не знайдено батьківський елемент за таким id");
         }
 
-        // Проверяем права
-        if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.MOVE_NODES)) {
+        boolean group = treeNode.getType() == TreeNodeType.GROUP;
+        PermissionType movePermission = group ? PermissionType.MOVE_GROUPS : PermissionType.MOVE_NODES;
+        PermissionType createPermission = group ? PermissionType.CREATE_GROUPS : PermissionType.CREATE_NODES;
+        if (!treeNodeService.hasPermission(treeNode, authUser, movePermission)) {
             throw new ForbiddenError("Вам не дозволено переміщувати цей вузол");
         }
 
-        if (newParent != null && !treeNodeService.hasPermission(newParent, authUser, PermissionType.CREATE_NODES)) {
+        if (newParent != null && !treeNodeService.hasPermission(newParent, authUser, createPermission)) {
             throw new ForbiddenError("Вам не дозволено додавати вузли до цільового батька");
         }
 
         hierarchyService.moveTreeNode(treeNode, newParent);
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Вузол успішно переміщено",
-                "treeNodeId", treeNodeId,
-                "newParentId", newParentId
-        ));
+        Map<String, Object> response = new HashMap<>();
+        response.put("message", "Вузол успішно переміщено");
+        response.put("treeNodeId", treeNodeId);
+        response.put("newParentId", newParentId);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{treeNodeId}/user-autocomplete")
@@ -712,7 +652,6 @@ public class TreeNodeController {
         if (!treeNodeService.hasPermission(treeNode, authUser, PermissionType.VIEW_NODE_MEMBERS))
             throw new ForbiddenError("Вам не дозволено бачити учасників цього вузла");
 
-        // Виконуємо пошук
         Page<User> usersPage = treeNodeService.findAccessibleUsersByLogin(
                 treeNode,
                 q.toLowerCase(),

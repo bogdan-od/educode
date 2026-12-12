@@ -25,12 +25,10 @@
 import { computed } from 'vue';
 
 const props = defineProps({
-  // Пример: [{ name: 'Група', to: '/group/1' }, { name: 'Учасники' }]
   crumbs: {
     type: Array,
     default: () => []
   },
-  // Опорная точка, куда ведет кнопка "назад"
   homeRoute: {
     type: Object,
     default: () => ({ name: 'На головну', to: '/' })

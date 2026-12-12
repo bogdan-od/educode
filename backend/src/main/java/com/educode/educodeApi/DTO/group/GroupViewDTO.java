@@ -1,8 +1,5 @@
 package com.educode.educodeApi.DTO.group;
 
-/**
- * DTO для просмотра группы
- */
 public record GroupViewDTO(
         Long id,
         String title,

@@ -33,7 +33,6 @@ export async function loadJsonStaticResource(resource_name) {
         }
     }
 
-    console.log("Returning", resource_name);    
 }
 
 const rolesCache = {};

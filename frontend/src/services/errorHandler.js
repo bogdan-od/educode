@@ -2,7 +2,6 @@ import { showErrorModal } from './modalService';
 import { useStore } from 'vuex';
 
 /**
- * Handles API errors from the server.
  * @param {Error} error The error object from an Axios catch block.
  * @param {object} [formErrorsRef=null] A Vue reactive reference to store validation errors.
  */
@@ -19,13 +18,10 @@ export function handleApiError(error, formErrorsRef = null) {
   const { data: errorData } = error.response;
   const { code, error: errorMessage, details } = errorData;
 
-  // Handle validation errors
   if (code === 'VALIDATION_ERROR' && details?.fields && formErrorsRef) {
-    // Clear previous errors
     Object.keys(formErrorsRef).forEach(key => {
       formErrorsRef[key] = '';
     });
-    // Set new errors
     Object.entries(details.fields).forEach(([field, message]) => {
       if (formErrorsRef.hasOwnProperty(field)) {
         formErrorsRef[field] = message;
@@ -35,7 +31,6 @@ export function handleApiError(error, formErrorsRef = null) {
     return;
   }
   
-  // Handle other known error codes
   let title = 'Помилка';
   let message = errorMessage || 'Сталася невідома помилка.';
 

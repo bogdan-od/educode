@@ -17,9 +17,9 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Тесты для сложной сервисной логики, особенно для наследования.
- * Использует @SpringBootTest для доступа к репозиториям и реальной БД (H2),
- * но не использует MockMvc.
+ * Тести для складної сервісної логіки, особливо для успадкування.
+ * Використовує @SpringBootTest для доступу до репозиторіїв і реальної БД (H2),
+ * але не використовує MockMvc.
  */
 @SpringBootTest
 @Transactional
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ComplexServiceMethodsTest {
 
     @Autowired
-    private UserService userService; // Используем реальный (или мок) из Abstract
+    private UserService userService; // Використовуємо реальний (або мок) з Abstract
 
     @Autowired
     private RoleService roleService;
@@ -62,17 +62,15 @@ public class ComplexServiceMethodsTest {
 
     @BeforeEach
     void setUp() {
-        roleService.initializeDefaultRoles(); // Убедимся, что роли есть
+        roleService.initializeDefaultRoles();
 
         user = new User("testUser", "test@user.com", "Test User", "pass");
         user = userRepository.save(user);
 
-        // Создаем тестовые роли
         nodeRoleView = roleRepository.save(new Role("TEST_VIEW", "View", Set.of(PermissionType.VIEW_NODE_MEMBERS), 10L, com.educode.educodeApi.enums.RoleScope.NODE));
         nodeRoleEdit = roleRepository.save(new Role("TEST_EDIT", "Edit", Set.of(PermissionType.EDIT_NODES), 20L, com.educode.educodeApi.enums.RoleScope.NODE));
         childRoleManage = roleRepository.save(new Role("TEST_MANAGE", "Manage", Set.of(PermissionType.INVITE_USERS), 30L, com.educode.educodeApi.enums.RoleScope.NODE));
 
-        // Создаем иерархию
         TreeNode rootTn = treeNodeService.createTreeNode(null, TreeNodeType.NODE, true);
         root = nodeRepository.save(new Node("Root", "Desc", rootTn));
 
@@ -83,11 +81,8 @@ public class ComplexServiceMethodsTest {
         grandChild = nodeRepository.save(new Node("GrandChild", "Desc", grandChildTn));
     }
 
-    // --- Тесты для TreeNodeService.hasPermission ---
-
     @Test
     void testHasPermission_Direct() {
-        // Даем право в самом узле
         memberRepository.save(new TreeNodeMember(user, child.getTreeNode(), Set.of(nodeRoleEdit)));
 
         assertTrue(treeNodeService.hasPermission(child.getTreeNode(), user, PermissionType.EDIT_NODES));
@@ -95,51 +90,41 @@ public class ComplexServiceMethodsTest {
 
     @Test
     void testHasPermission_Inherited() {
-        // Даем право в родительском узле (root)
         memberRepository.save(new TreeNodeMember(user, root.getTreeNode(), Set.of(nodeRoleView)));
 
-        // Проверяем право в дочернем (child)
         assertTrue(treeNodeService.hasPermission(child.getTreeNode(), user, PermissionType.VIEW_NODE_MEMBERS));
-        // Проверяем право в (grandChild)
         assertTrue(treeNodeService.hasPermission(grandChild.getTreeNode(), user, PermissionType.VIEW_NODE_MEMBERS));
     }
 
     @Test
     void testHasPermission_Fail_NoPermission() {
-        // Не даем прав нигде
         assertFalse(treeNodeService.hasPermission(grandChild.getTreeNode(), user, PermissionType.EDIT_NODES));
     }
 
     @Test
     void testHasPermission_Fail_PermissionDoesNotFlowUp() {
-        // Даем право в дочернем узле
         memberRepository.save(new TreeNodeMember(user, grandChild.getTreeNode(), Set.of(nodeRoleEdit)));
 
-        // Проверяем в родительском (не должно быть)
         assertFalse(treeNodeService.hasPermission(child.getTreeNode(), user, PermissionType.EDIT_NODES));
     }
 
-    // --- Тесты для TreeNodePermissionService.getAllEffectivePermissions ---
-
     @Test
     void testGetAllEffectivePermissions_Combined() {
-        // Даем права на разных уровнях
-        memberRepository.save(new TreeNodeMember(user, root.getTreeNode(), Set.of(nodeRoleView))); // VIEW
-        memberRepository.save(new TreeNodeMember(user, child.getTreeNode(), Set.of(nodeRoleEdit))); // EDIT
-        memberRepository.save(new TreeNodeMember(user, grandChild.getTreeNode(), Set.of(childRoleManage))); // MANAGE
+        memberRepository.save(new TreeNodeMember(user, root.getTreeNode(), Set.of(nodeRoleView)));
+        memberRepository.save(new TreeNodeMember(user, child.getTreeNode(), Set.of(nodeRoleEdit)));
+        memberRepository.save(new TreeNodeMember(user, grandChild.getTreeNode(), Set.of(childRoleManage)));
 
-        // Проверяем права на самом нижнем узле (должны собраться все)
         Set<PermissionType> permissions = permissionService.getAllEffectivePermissions(grandChild.getTreeNode(), user);
 
-        assertTrue(permissions.contains(PermissionType.VIEW_NODE_MEMBERS)); // От root
-        assertTrue(permissions.contains(PermissionType.EDIT_NODES)); // От child
-        assertTrue(permissions.contains(PermissionType.INVITE_USERS)); // От grandChild
+        assertTrue(permissions.contains(PermissionType.VIEW_NODE_MEMBERS)); // Від root
+        assertTrue(permissions.contains(PermissionType.EDIT_NODES)); // Від child
+        assertTrue(permissions.contains(PermissionType.INVITE_USERS)); // Від grandChild
         assertEquals(3, permissions.size());
     }
 
     @Test
     void testGetAllEffectivePermissions_OnlyRoot() {
-        memberRepository.save(new TreeNodeMember(user, root.getTreeNode(), Set.of(nodeRoleView))); // VIEW
+        memberRepository.save(new TreeNodeMember(user, root.getTreeNode(), Set.of(nodeRoleView)));
 
         Set<PermissionType> permissions = permissionService.getAllEffectivePermissions(grandChild.getTreeNode(), user);
 
@@ -147,12 +132,10 @@ public class ComplexServiceMethodsTest {
         assertEquals(1, permissions.size());
     }
 
-    // --- Тесты для TreeNodeHierarchyService.canMoveTo ---
-
     @Test
     void testCanMoveTo_Success() {
         Node otherRoot = createNode("Other Root", null);
-        // newParent (otherRoot) может иметь детей (getCanHaveChildren=true)
+        // newParent (otherRoot) може мати дітей (getCanHaveChildren=true)
         assertTrue(hierarchyService.canMoveTo(child.getTreeNode(), otherRoot.getTreeNode()));
     }
 
@@ -163,16 +146,14 @@ public class ComplexServiceMethodsTest {
 
     @Test
     void testCanMoveTo_Fail_MoveToDescendant() {
-        // Пытаемся переместить root (предок) в grandChild (потомок)
         assertFalse(hierarchyService.canMoveTo(root.getTreeNode(), grandChild.getTreeNode()));
     }
 
     @Test
     void testCanMoveTo_Fail_TargetCannotHaveChildren() {
-        // Создаем Group (у ее TreeNode canHaveChildren=false)
+        // Створюємо Group (у її TreeNode canHaveChildren=false)
         TreeNode groupTn = treeNodeService.createTreeNode(null, TreeNodeType.GROUP, false);
 
-        // Пытаемся переместить узел в группу
         assertFalse(hierarchyService.canMoveTo(child.getTreeNode(), groupTn));
     }
 

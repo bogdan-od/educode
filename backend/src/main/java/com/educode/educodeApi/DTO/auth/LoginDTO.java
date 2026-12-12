@@ -1,14 +1,8 @@
 package com.educode.educodeApi.DTO.auth;
 
-/**
- * DTO клас, що представляє об'єкт для передачі даних про користувача при авторизації.
- */
 public class LoginDTO {
-    // Логін користувача
     private String login;
-    // Пароль користувача
     private String password;
-    // Назва та тип пристрою користувача
     private String deviceName, deviceType;
 
     public String getLogin() {

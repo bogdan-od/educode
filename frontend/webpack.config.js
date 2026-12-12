@@ -1,4 +1,3 @@
-// Імпорт необхідних модулів
 const path = require('path');
 const { VueLoaderPlugin } = require('vue-loader');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
@@ -8,11 +7,8 @@ const Dotenv = require('dotenv-webpack');
 const MonacoWebpackPlugin = require('monaco-editor-webpack-plugin')
 
 module.exports = {
-  // Встановлення режиму збірки (production або development)
   mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
-  // Вхідна точка додатку
   entry: './src/main.js',
-  // Налаштування виводу збірки
   output: {
     filename: '[name].[contenthash].js',
     path: path.resolve(__dirname, 'dist'),
@@ -21,15 +17,12 @@ module.exports = {
     crossOriginLoading: false,
     globalObject: 'self'
   },
-  // Налаштування модулів та правил обробки файлів
   module: {
     rules: [
-      // Обробка Vue файлів
       {
         test: /\.vue$/,
         loader: 'vue-loader',
       },
-      // Обробка JavaScript файлів
       {
         test: /\.js$/,
         exclude: /node_modules/,
@@ -41,7 +34,6 @@ module.exports = {
           },
         },
       },
-      // Обробка SCSS файлів
       {
         test: /\.scss$/,
         use: [
@@ -65,7 +57,6 @@ module.exports = {
           'sass-loader',
         ],
       },
-      // Обробка CSS файлів
       {
         test: /\.css$/,
         use: [
@@ -80,7 +71,6 @@ module.exports = {
           },
         ],
       },
-      // Обробка зображень
       {
         test: /\.(png|webp|jpe?g|gif|svg)$/,
         type: 'asset',
@@ -93,7 +83,6 @@ module.exports = {
           filename: 'images/[name].[hash][ext]',
         },
       },
-      // Обробка шрифтів
       {
         test: /\.(woff2?|eot|ttf|otf)$/,
         type: 'asset',
@@ -103,13 +92,11 @@ module.exports = {
       },
     ],
   },
-  // Налаштування резолвера
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
       'vue': '@vue/runtime-dom',
     },
-    // Резервні модулі для браузера
     fallback: {
       "url": require.resolve("url/"),
       "https": require.resolve("https-browserify"),
@@ -120,9 +107,7 @@ module.exports = {
     },
     extensions: ['.js', '.vue', '.json'],
   },
-  // Налаштування source maps
   devtool: process.env.NODE_ENV === 'production' ? 'source-map' : 'eval-cheap-module-source-map',
-  // Налаштування сервера розробки
   devServer: {
     static: {
       directory: path.join(__dirname, 'dist'),
@@ -140,7 +125,6 @@ module.exports = {
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     },
     setupMiddlewares: (middlewares, devServer) => {
-      // Middleware для обработки worker файлов
       devServer.app.get('/*.worker.js', (req, res, next) => {
         res.set({
           'Content-Type': 'application/javascript; charset=utf-8',
@@ -152,7 +136,6 @@ module.exports = {
       return middlewares;
     },
   },
-  // Налаштування оптимізації
   optimization: {
     splitChunks: {
       chunks: 'all',
@@ -167,12 +150,11 @@ module.exports = {
       },
     },
   },
-  // Налаштування плагінів
   plugins: [
     new VueLoaderPlugin(),
     new HtmlWebpackPlugin({
-      template: './dist/index.html',
-      favicon: './dist/favicon.ico',
+      template: './public/index.html',
+      favicon: './public/favicon.ico',
       title: 'Vue App',
     }),
     new MiniCssExtractPlugin({
@@ -187,7 +169,6 @@ module.exports = {
       systemvars: true,
     }),
     new MonacoWebpackPlugin({
-      // Указываем какие языки нужны
       languages: [
         'javascript',
         'cpp', 'csharp', 'java', 'python', 'rust', 'go', 'php',

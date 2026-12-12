@@ -2,7 +2,6 @@
   <div class="api-search-selector">
     <label v-if="label" class="form-label">{{ label }}</label>
     
-    <!-- Контейнер для тегов (в режиме multiple) -->
     <div v-if="props.multiple && selectedTags.length > 0" class="tags-container">
       <span v-for="tag in selectedTags" :key="tag.id" class="tag">
         {{ tag.title }}
@@ -49,7 +48,6 @@
       </div>
     </div>
     
-    <!-- Сообщение об ошибке валидации -->
     <div v-if="props.invalid && props.errorMessage" class="error-message">
       {{ props.errorMessage }}
     </div>
@@ -64,7 +62,7 @@ import { onClickOutside } from '@vueuse/core';
 
 const props = defineProps({
   modelValue: {
-    type: [String, Number, Array], // Может быть ID или массив ID
+    type: [String, Number, Array], // Може бути ID або масив ID
     default: null,
   },
   apiUrl: {
@@ -84,7 +82,6 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  // --- НОВЫЕ PROPS ---
   multiple: {
     type: Boolean,
     default: false,
@@ -97,14 +94,13 @@ const props = defineProps({
     type: String,
     default: '',
   }
-  // --- КОНЕЦ НОВЫХ PROPS ---
 });
 
 const emit = defineEmits(['update:modelValue']);
 
 const searchQuery = ref('');
 const localSingleSelectedId = ref(null);
-const selectedTags = ref([]); // Для UI в режиме multiple
+const selectedTags = ref([]);
 const suggestions = ref([]);
 const isLoading = ref(false);
 const isDropdownVisible = ref(false);
@@ -116,7 +112,6 @@ onClickOutside(searchContainer, () => isDropdownVisible.value = false);
 const onInput = () => {
   clearTimeout(debounceTimer.value);
 
-  // Если не в режиме multiple, очищаем selection при вводе
   if (!props.multiple) {
     localSingleSelectedId.value = null;
     emit('update:modelValue', null);
@@ -149,18 +144,14 @@ const fetchSuggestions = async () => {
 
 const selectSuggestion = (suggestion) => {
   if (props.multiple) {
-    // --- Логика для multiple ---
     const currentIds = Array.isArray(props.modelValue) ? [...props.modelValue] : [];
     if (!currentIds.includes(suggestion.id)) {
-      // Добавляем тег в UI
       selectedTags.value.push(suggestion);
-      // Эмитим новый массив ID
       emit('update:modelValue', [...currentIds, suggestion.id]);
     }
-    searchQuery.value = ''; // Очищаем поиск
+    searchQuery.value = '';
     suggestions.value = [];
   } else {
-    // --- Логика для single (как и была) ---
     searchQuery.value = suggestion.title;
     localSingleSelectedId.value = suggestion.id;
     emit('update:modelValue', suggestion.id);
@@ -169,41 +160,31 @@ const selectSuggestion = (suggestion) => {
   }
 };
 
-// --- НОВАЯ ФУНКЦИЯ ---
-// Удаление тега в режиме multiple
 const removeTag = (tagToRemove) => {
   selectedTags.value = selectedTags.value.filter(tag => tag.id !== tagToRemove.id);
   const currentIds = Array.isArray(props.modelValue) ? props.modelValue : [];
   const newIds = currentIds.filter(id => id !== tagToRemove.id);
   emit('update:modelValue', newIds);
 };
-// --- КОНЕЦ НОВОЙ ФУНКЦИИ ---
 
-// --- ОБНОВЛЕННАЯ ФУНКЦИЯ ---
-// Очистка в режиме single
 const clearSelection = () => {
     searchQuery.value = '';
     localSingleSelectedId.value = null;
     emit('update:modelValue', null);
     suggestions.value = [];
 };
-// --- КОНЕЦ ОБНОВЛЕНИЯ ---
 
-
-// --- ОБНОВЛЕННЫЙ WATCH ---
 watch(() => props.modelValue, (newVal) => {
   if (props.multiple) {
-    // В режиме multiple, если v-model очищается извне, чистим теги
     if (Array.isArray(newVal) && newVal.length === 0) {
       selectedTags.value = [];
     } else if (!newVal) {
       selectedTags.value = [];
     }
-    // Прим: Мы не можем восстановить `title` тегов из `modelValue` (массива ID)
-    // без доп. API-запроса, поэтому `selectedTags` отражает
-    // только то, что было выбрано в *текущей сессии*.
+    // Примітка: ми не можемо відновити `title` тегів з `modelValue` (масиву ID)
+    // без додаткового API-запиту, тому `selectedTags` відображає
+    // лише те, що було вибрано в *поточній сесії*.
   } else {
-    // Логика для single-режима
     localSingleSelectedId.value = newVal;
     if (!newVal) {
       searchQuery.value = '';
@@ -211,19 +192,16 @@ watch(() => props.modelValue, (newVal) => {
   }
 });
 
-// Синхронизация initialText (для single-режима)
 watch(() => props.initialText, (newVal) => {
   if(newVal && !props.multiple) {
     searchQuery.value = newVal;
   }
 }, { immediate: true });
 
-// Инициализация searchQuery для single-режима, если есть modelValue
 if (!props.multiple && props.modelValue && props.initialText) {
   searchQuery.value = props.initialText;
   localSingleSelectedId.value = props.modelValue;
 }
-// --- КОНЕЦ ОБНОВЛЕНИЯ WATCH ---
 
 </script>
 
@@ -274,7 +252,6 @@ if (!props.multiple && props.modelValue && props.initialText) {
     }
   }
   
-  // --- СТИЛИ ВАЛИДАЦИИ ---
   &.invalid {
     input {
       border-color: var(--error-color);
@@ -283,7 +260,6 @@ if (!props.multiple && props.modelValue && props.initialText) {
       color: var(--error-color);
     }
   }
-  // --- КОНЕЦ СТИЛЕЙ ВАЛИДАЦИИ ---
 
   .clear-btn {
     position: absolute;
@@ -300,7 +276,6 @@ if (!props.multiple && props.modelValue && props.initialText) {
   }
 }
 
-// --- СТИЛИ ТЕГОВ (MULTIPLE) ---
 .tags-container {
   display: flex;
   flex-wrap: wrap;
@@ -331,8 +306,6 @@ if (!props.multiple && props.modelValue && props.initialText) {
   }
   i { font-size: 0.9em; }
 }
-// --- КОНЕЦ СТИЛЕЙ ТЕГОВ ---
-
 
 .suggestions-dropdown {
   position: absolute;
@@ -376,12 +349,10 @@ if (!props.multiple && props.modelValue && props.initialText) {
   }
 }
 
-// --- СТИЛИ ВАЛИДАЦИИ ---
 .error-message {
   font-family: $form-font;
   color: var(--error-color);
   font-size: 0.9em;
   margin-top: 5px;
 }
-// --- КОНЕЦ СТИЛЕЙ ВАЛИДАЦИИ ---
 </style>

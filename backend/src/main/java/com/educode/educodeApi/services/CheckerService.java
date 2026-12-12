@@ -9,6 +9,7 @@ import com.educode.educodeApi.events.CheckerDeleteEvent;
 import com.educode.educodeApi.events.CheckerUpdateEvent;
 import com.educode.educodeApi.exceptions.BadRequestError;
 import com.educode.educodeApi.exceptions.ContainerBuildingException;
+import com.educode.educodeApi.exceptions.NotFoundError;
 import com.educode.educodeApi.lazyinit.CheckerInclude;
 import com.educode.educodeApi.mappers.CheckerMapper;
 import com.educode.educodeApi.models.Checker;
@@ -68,6 +69,15 @@ public class CheckerService implements BaseEntityService<Checker, Long> {
         publisher.publishEvent(new CheckerCreatedEvent(this, checker.getId(), compiledFilePath, dto));
         checkerRepository.save(checker);
         return checker;
+    }
+
+    @Transactional
+    public void renameChecker(Long id, CheckerUpdateDTO dto) {
+        Checker current = checkerRepository.lockById(id).orElseThrow(NotFoundError::new);
+        if (!current.getLanguageId().equals(dto.languageId())) {
+            throw new BadRequestError("Для зміни мови перевіряючої програми потрібен новий файл");
+        }
+        current.setName(dto.name());
     }
 
     @Transactional
@@ -149,6 +159,7 @@ public class CheckerService implements BaseEntityService<Checker, Long> {
         Path checkerBasePath = Paths.get(checkerProperties.getBasePath());
         Long userCheckersSize = authUser.getCheckers().stream().mapToLong(Checker::getSizeBytes).sum();
 
+        long replacedBytes = checker == null ? 0 : checker.getSizeBytes();
         String filename;
         try {
             filename = dockerClient.compileAndSaveBinary(
@@ -156,7 +167,7 @@ public class CheckerService implements BaseEntityService<Checker, Long> {
                     programmingLanguage.version(),
                     code,
                     checkerProperties.getBasePath(),
-                    checkerProperties.getBytesPerUserLimit() - userCheckersSize
+                    checkerProperties.getBytesPerUserLimit() - userCheckersSize + replacedBytes
             );
 
             log.debug("Successfully compiled and saved checker binary with filename: {}", filename);
@@ -175,7 +186,7 @@ public class CheckerService implements BaseEntityService<Checker, Long> {
         Path compiledFilePath = checkerBasePath.resolve(filename);
         long compiledFileSize = fileManagementUtil.getDirectorySize(compiledFilePath);
 
-        if (userCheckersSize + compiledFileSize - (checker != null ? checker.getSizeBytes() : 0) > checkerProperties.getBytesPerUserLimit()) {
+        if (userCheckersSize + compiledFileSize - replacedBytes > checkerProperties.getBytesPerUserLimit()) {
             try {
                 fileManagementUtil.deleteDirectoryFiles(compiledFilePath);
                 log.debug("Cleaned up compiled files at path: {}", compiledFilePath);
@@ -205,6 +216,7 @@ public class CheckerService implements BaseEntityService<Checker, Long> {
         return checkerRepository.findAll(pageable);
     }
 
+    @Transactional
     public void delete(Checker checker) {
         checkerRepository.delete(checker);
         publisher.publishEvent(new CheckerDeleteEvent(this, checkerMapper.toTechDTO(checker)));

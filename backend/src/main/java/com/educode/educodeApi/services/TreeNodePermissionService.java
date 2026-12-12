@@ -11,9 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Оптимизированный сервис для работы с разрешениями
- */
 @Service
 public class TreeNodePermissionService {
     private final TreeNodeService treeNodeService;
@@ -28,9 +25,6 @@ public class TreeNodePermissionService {
         this.hierarchyService = hierarchyService;
     }
 
-    /**
-     * Получает все разрешения пользователя в узле (с учетом наследования)
-     */
     @Transactional(readOnly = true)
     public Set<PermissionType> getAllEffectivePermissions(TreeNode treeNode, User user) {
         Set<PermissionType> permissions = new HashSet<>();
@@ -47,9 +41,6 @@ public class TreeNodePermissionService {
         return permissions;
     }
 
-    /**
-     * Проверяет множество разрешений одним запросом
-     */
     @Transactional(readOnly = true)
     public Map<PermissionType, Boolean> checkMultiplePermissions(
             TreeNode treeNode,
@@ -65,9 +56,6 @@ public class TreeNodePermissionService {
                 ));
     }
 
-    /**
-     * Находит всех пользователей с определенным разрешением в поддереве
-     */
     @Transactional(readOnly = true)
     public Set<User> findAllUsersWithPermissionInSubtree(
             TreeNode rootNode,
@@ -90,9 +78,6 @@ public class TreeNodePermissionService {
         return users;
     }
 
-    /**
-     * Получает эффективные разрешения для всех узлов пользователя
-     */
     @Transactional(readOnly = true)
     public Map<TreeNode, Set<PermissionType>> getAllUserPermissions(User user) {
         List<TreeNodeMember> memberships = memberRepository

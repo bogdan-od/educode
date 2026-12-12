@@ -1,18 +1,13 @@
-# Використовуємо образ Alpine Linux як базовий
 FROM alpine:3.20
 
-# Встановлюємо NASM та необхідні утиліти
 RUN apk update && \
     apk add --no-cache nasm gcc libc-dev
 
-# Встановлюємо робочу директорію
+RUN apk add --no-cache coreutils
+
 WORKDIR /app
 
-# Встановлюємо дані у файл конфігурації
-RUN echo "assembler 0" > config.txt
+COPY entrypoint.sh /scripts/entrypoint.sh
+RUN echo "assembler 0" > /scripts/language.conf && chmod 0555 /scripts/entrypoint.sh
 
-# Копіюємо скрипт entrypoint.sh в робочу директорію
-COPY entrypoint.sh /app/entrypoint.sh
-
-# Визначаємо команду за замовчуванням для компіляції та запуску коду
 ENTRYPOINT ["sh", "-c"]

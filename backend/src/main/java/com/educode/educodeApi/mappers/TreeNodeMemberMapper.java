@@ -20,9 +20,6 @@ public class TreeNodeMemberMapper {
         this.roleMapper = roleMapper;
     }
 
-    /**
-     * Преобразует TreeNodeMember в простой Map для ответа
-     */
     public Map<String, Object> toSimpleView(TreeNodeMember member) {
         Map<String, Object> result = new HashMap<>();
         result.put("id", member.getId());
@@ -36,9 +33,6 @@ public class TreeNodeMemberMapper {
         return result;
     }
 
-    /**
-     * Преобразует TreeNodeMember в детальный Map с разрешениями
-     */
     public Map<String, Object> toDetailedView(TreeNodeMember member) {
         Map<String, Object> result = toSimpleView(member);
         result.put("permissions", member.getAllPermissions());

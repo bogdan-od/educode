@@ -4,41 +4,28 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Сутність для зберігання токенів оновлення.
- * Використовується для підтримки сесій користувачів та можливості оновлення токенів доступу.
- */
 @Entity
 @Table(name = "refresh_tokens")
 public class RefreshToken implements BeforeRealUpdate {
 
-    // Унікальний ідентифікатор токену оновлення
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Користувач, якому належить токен оновлення
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // Сесія, пов'язана з токеном оновлення
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id", nullable = false, unique = true)
     private Session session;
 
-    // Значення токену оновлення
     @Column(nullable = false, unique = true)
     private String token;
 
-    // Дата та час, до якого токен є дійсним
     @Column(nullable = false, columnDefinition = "TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6)")
     private LocalDateTime validUntil;
 
-    /**
-     * Метод, що викликається перед збереженням нового токену.
-     * Встановлює термін дії токену на 30 днів від поточного часу.
-     */
     @PrePersist
     public void prePersist() {
         if (this.validUntil == null) {
@@ -46,28 +33,13 @@ public class RefreshToken implements BeforeRealUpdate {
         }
     }
 
-    /**
-     * Метод, що викликається перед оновленням токену.
-     * Оновлює термін дії токену на 30 днів від поточного часу.
-     */
     @Override
     public void preRealUpdate() {
         this.validUntil = LocalDateTime.now().plus(30, TimeUnit.DAYS.toChronoUnit());
     }
 
-    /**
-     * Конструктор за замовчуванням.
-     */
     public RefreshToken() {}
 
-    /**
-     * Конструктор з параметрами для створення токену оновлення.
-     * @param id Унікальний ідентифікатор
-     * @param user Користувач
-     * @param session Сесія
-     * @param token Значення токену
-     * @param validUntil Термін дії
-     */
     public RefreshToken(Long id, User user, Session session, String token, LocalDateTime validUntil) {
         this.id = id;
         this.user = user;

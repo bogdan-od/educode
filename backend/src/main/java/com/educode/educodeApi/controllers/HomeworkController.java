@@ -128,8 +128,7 @@ public class HomeworkController {
             }
         }
 
-        homeworkMapper.setFromUpdateDTO(homework, homeworkUpdateDTO, puzzle);
-        homeworkRepository.save(homework);
+        homeworkService.update(id, homeworkUpdateDTO, puzzle);
 
         return ResponseEntity.ok(Map.of());
     }
@@ -140,7 +139,7 @@ public class HomeworkController {
 
         log.info("User {} @{} deleting homework id={}", authUser.getId(), authUser.getLogin(), id);
 
-        Homework homework = homeworkService.findById(id, Set.of(HomeworkInclude.GROUP, HomeworkInclude.DECISIONS));
+        Homework homework = homeworkService.findById(id, Set.of(HomeworkInclude.GROUP));
         if (homework == null) {
             throw new BadRequestError("Не знайдено домашнє завдання за таким id");
         }
@@ -149,12 +148,7 @@ public class HomeworkController {
             throw new ForbiddenError("Вам не дозволено видаляти це домашнє завдання");
         }
 
-        // Проверяем, есть ли уже сданные решения
-        if (homeworkService.getSubmissionsCount(homework) > 0) {
-            throw new BadRequestError("Неможливо видалити домашнє завдання, яке вже має здані рішення");
-        }
-
-        homeworkRepository.delete(homework);
+        homeworkService.delete(id);
 
         return ResponseEntity.ok(Map.of());
     }
@@ -169,7 +163,6 @@ public class HomeworkController {
             throw new NotFoundError();
         }
 
-        // Проверяем, что пользователь является участником группы или имеет права на просмотр
         if (!homeworkService.isMember(homework, authUser) &&
                 !homeworkService.hasPermission(homework, authUser, PermissionType.VIEW_ALL_HOMEWORKS)) {
             throw new ForbiddenError("Вам не дозволено переглядати це домашнє завдання");
@@ -177,7 +170,6 @@ public class HomeworkController {
 
         HomeworkViewDTO dto = homeworkMapper.toViewDTO(homework);
 
-        // Добавляем информацию о том, сдал ли пользователь задание
         boolean hasSubmitted = homeworkService.hasUserSubmitted(homework, authUser);
 
         return ResponseEntity.ok(homeworkMapper.enrichWithSubmissionInfo(dto, hasSubmitted));
@@ -199,7 +191,6 @@ public class HomeworkController {
             throw new BadRequestError("Не знайдено групу за таким id");
         }
 
-        // Проверяем права на просмотр домашних заданий группы
         if (!treeNodeService.isMember(group::getTreeNode, authUser) &&
                 !treeNodeService.hasPermission(group::getTreeNode, authUser, PermissionType.VIEW_ALL_HOMEWORKS)) {
             throw new ForbiddenError("Вам не дозволено переглядати домашні завдання цієї групи");
@@ -263,7 +254,6 @@ public class HomeworkController {
             throw new BadRequestError("Не знайдено домашнє завдання за таким id");
         }
 
-        // Только преподаватели могут смотреть все решения
         if (!homeworkService.hasPermission(homework, authUser, PermissionType.VIEW_HOMEWORK_SUBMISSIONS)) {
             throw new ForbiddenError("Вам не дозволено переглядати здані рішення цього завдання");
         }

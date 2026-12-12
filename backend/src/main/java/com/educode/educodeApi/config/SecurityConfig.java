@@ -14,19 +14,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextPersistenceFilter;
 
-// Конфігурація безпеки для додатку
 @Configuration
 public class SecurityConfig {
 
     @Bean
     public UserDetailsService userDetailsService() {
-        // Створення та повернення екземпляра користувацької служби деталей
         return new UserDetailsService();
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        // Налаштування фільтра безпеки для додатку
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -34,40 +31,36 @@ public class SecurityConfig {
                 .cors(AbstractHttpConfigurer::disable)
                 .securityContext(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth ->
-                        auth.anyRequest().permitAll() // Дозвіл на всі запити
+                        auth.anyRequest().permitAll()
                 )
                 .build();
     }
 
     @Bean
     public AuthenticationManager authenticationManager(HttpSecurity http) throws Exception {
-        // Налаштування менеджера аутентифікації
         AuthenticationManagerBuilder authenticationManagerBuilder = http.getSharedObject(AuthenticationManagerBuilder.class);
 
         authenticationManagerBuilder
-                .userDetailsService(userDetailsService()) // Встановлення служби деталей користувача
-                .passwordEncoder(passwordEncoder()); // Встановлення енкодера паролів
+                .userDetailsService(userDetailsService())
+                .passwordEncoder(passwordEncoder());
         return authenticationManagerBuilder.build();
     }
 
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        // Створення провайдера аутентифікації
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(userDetailsService()); // Встановлення служби деталей користувача
-        provider.setPasswordEncoder(passwordEncoder()); // Встановлення енкодера паролів
+        provider.setUserDetailsService(userDetailsService());
+        provider.setPasswordEncoder(passwordEncoder());
         return provider;
     }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        // Створення енкодера паролів з використанням BCrypt
         return new BCryptPasswordEncoder();
     }
 
     @Bean
     public SecurityContextPersistenceFilter securityContextPersistenceFilter() {
-        // Створення фільтра для збереження контексту безпеки
         return new SecurityContextPersistenceFilter();
     }
 }

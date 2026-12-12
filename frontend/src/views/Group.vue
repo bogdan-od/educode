@@ -1,7 +1,6 @@
 <template>
     <div v-if="loading"><Preloader/></div>
     <div v-if="!loading && group" class="group-page">
-        <!-- BREADCRUMBS -->
         <BreadcrumbNavigation :homeRoute="{ name: 'Мої вузли', to: '/my-nodes-groups' }" :crumbs="[{ name: group.title }]"/>
 
         <div class="header">
@@ -24,10 +23,8 @@
         <p class="description">{{ group.description }}</p>
         <hr>
 
-        <!-- LAZY LOADED CONTENT TABS -->
         <SegmentedControl :options="contentTabs" v-model="activeView" />
 
-        <!-- HOMEWORK SECTION -->
         <div v-if="activeView === 'homeworks'" class="content-section">
              <div class="section-header">
                 <h2>Домашні завдання</h2>
@@ -63,7 +60,6 @@
             <p v-else class="empty-message">Домашніх завдань немає.</p>
         </div>
         
-        <!-- PUZZLES SECTION -->
         <div v-if="activeView === 'puzzles'" class="content-section">
              <div class="section-header">
                 <h2>Задачі групи</h2>
@@ -101,8 +97,8 @@ import apiClient from '@/axios';
 import Preloader from '@/components/Preloader.vue';
 import LinkBtn from '@/components/LinkBtn.vue';
 import ApiSearchSelector from '@/components/ApiSearchSelector.vue';
-import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue'; // IMPORT BREADCRUMBS
-import SegmentedControl from '@/components/SegmentedControl.vue'; // IMPORT SEGMENTED CONTROL
+import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue';
+import SegmentedControl from '@/components/SegmentedControl.vue';
 import { handleApiError } from '@/services/errorHandler.js';
 import { showQuestionModal } from '@/services/modalService.js';
 import { hasPermission, clearPermissionCache } from '@/services/permissionService.js';
@@ -114,27 +110,23 @@ const store = useStore();
 
 const group = ref(null);
 const loading = ref(true);
-const contentLoading = ref(false); // Separate loader for content
+const contentLoading = ref(false);
 const puzzleToAssign = ref(null);
 
-// --- REFACTORED FOR LAZY LOADING ---
 const activeView = ref(null); // 'puzzles', 'homeworks', or null
 const contentTabs = [
     { label: 'Домашні завдання', value: 'homeworks', icon: 'fa-solid fa-house-laptop' },
     { label: 'Задачі', value: 'puzzles', icon: 'fa-solid fa-puzzle-piece' }
 ];
 
-// Puzzles state
 const puzzles = ref([]);
 const puzzlePage = ref(1);
 const puzzleHasNext = ref(false);
 
-// Homeworks state
 const homeworks = ref([]);
 const homeworkPage = ref(1);
 const homeworkHasNext = ref(false);
 const homeworkIncludeExpired = ref(false);
-// --- END REFACTOR ---
 
 const canEdit = ref(false), canManageUsers = ref(false), canInvite = ref(false);
 const canAssignPuzzle = ref(false), canDeletePuzzle = ref(false), canCreateHomework = ref(false);
@@ -160,13 +152,12 @@ const fetchGroup = async () => {
         await checkPermissions();
     } catch (error) {
         handleApiError(error);
-        router.push({ name: 'NodeBrowser' }); // Assuming this is the fallback
+        router.push({ name: 'NodeBrowser' });
     } finally {
         loading.value = false;
     }
 };
 
-// --- UPDATED FOR PAGINATION ---
 const fetchPuzzles = async (page = 1) => {
     if (!treeNodeId.value) return;
     contentLoading.value = true;
@@ -175,7 +166,7 @@ const fetchPuzzles = async (page = 1) => {
             params: { 
                 includeInherited: false, // Only direct puzzles for the group
                 page: page,
-                limit: 10 // Page size
+                limit: 10
             }
         });
         if (page === 1) {
@@ -197,9 +188,7 @@ const loadMorePuzzles = () => {
         fetchPuzzles(puzzlePage.value + 1);
     }
 };
-// --- END PUZZLE PAGINATION ---
 
-// --- NEW HOMEWORK FUNCTIONS ---
 const fetchHomeworks = async (page = 1) => {
     if (!groupId.value) return;
     contentLoading.value = true;
@@ -235,19 +224,17 @@ const reloadHomeworks = () => {
     homeworkPage.value = 1;
     fetchHomeworks(1);
 };
-// --- END HOMEWORK FUNCTIONS ---
-
 
 const assignPuzzle = async (puzzleId) => {
     if (!puzzleId) return;
     try {
         await apiClient.post(`/tree-node/${treeNodeId.value}/puzzles/${puzzleId}/assign`);
         store.dispatch('addSuccessMessage', 'Задачу успішно додано до групи!');
-        fetchPuzzles(1); // Reload puzzles
+        fetchPuzzles(1);
     } catch (error) {
         handleApiError(error);
     } finally {
-        puzzleToAssign.value = null; // Reset selector
+        puzzleToAssign.value = null;
     }
 };
 
@@ -255,7 +242,7 @@ const removePuzzle = async (puzzle) => {
      try {
         await apiClient.delete(`/tree-node/${treeNodeId.value}/puzzles/${puzzle.id}`);
         store.dispatch('addSuccessMessage', 'Задачу видалено з групи!');
-        fetchPuzzles(1); // Reload puzzles
+        fetchPuzzles(1);
     } catch (error) {
         handleApiError(error);
     }
@@ -269,7 +256,6 @@ const promptRemovePuzzle = (puzzle) => {
     );
 };
 
-// --- LAZY LOADING WATCHER ---
 watch(activeView, (newView) => {
     if (newView === 'puzzles' && puzzles.value.length === 0) {
         fetchPuzzles(1);
@@ -277,19 +263,16 @@ watch(activeView, (newView) => {
         fetchHomeworks(1);
     }
 });
-// --- END WATCHER ---
 
 onMounted(async () => {
     clearPermissionCache(treeNodeId.value);
     await fetchGroup();
-    // Puzzles and Homeworks are now loaded on demand by the watcher
 });
 
 watch(groupId, async (newId) => {
     if (newId) {
         clearPermissionCache(treeNodeId.value);
         await fetchGroup();
-        // Reset state on navigation
         activeView.value = null;
         puzzles.value = [];
         homeworks.value = [];

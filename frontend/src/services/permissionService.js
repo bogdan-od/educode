@@ -2,14 +2,11 @@ import { reactive, computed } from 'vue';
 import apiClient from '@/axios';
 import store from '@/store';
 
-// Кэш для разрешений пользователя в контексте узла
 // Ключ: 'node-12-user-bob'
 const permissionCache = reactive({});
 
 /**
- * Получает и кэширует разрешения *текущего* пользователя для указанного узла.
- * @param {number} treeNodeId - ID узла дерева
- * @returns {Promise<Set<String>>} - Набор имен разрешений (напр. "CREATE_NODES")
+ * @returns {Promise<Set<String>>} - Набір імен дозволів (напр. "CREATE_NODES")
  */
 const getPermissions = async (treeNodeId) => {
     const userId = computed(() => store.getters.getCurrentUserId).value;
@@ -21,21 +18,19 @@ const getPermissions = async (treeNodeId) => {
     }
 
     try {
-        // Этот эндпоинт получает права ТЕКУЩЕГО пользователя (из токена) для узла
+        // Цей ендпоінт отримує дозволи поточного користувача (з токена) для вузла
         const response = await apiClient.get(`/tree-node/${treeNodeId}/members/${userId}/permissions`);
         const permissions = new Set(response.data);
         permissionCache[cacheKey] = permissions;
         return permissions;
     } catch (error) {
         console.error(`Failed to fetch permissions for ${cacheKey}:`, error);
-        return new Set(); // Возвращаем пустой набор в случае ошибки
+        return new Set();
     }
 };
 
 /**
- * Проверяет, имеет ли текущий пользователь указанное разрешение в узле.
- * @param {number} treeNodeId - ID узла дерева
- * @param {string} requiredPermission - Имя разрешения (напр. "EDIT_NODES")
+ * @param {string} requiredPermission - Назва дозволу (напр. "EDIT_NODES")
  * @returns {Promise<boolean>}
  */
 export const hasPermission = async (treeNodeId, requiredPermission) => {
@@ -45,7 +40,6 @@ export const hasPermission = async (treeNodeId, requiredPermission) => {
 };
 
 /**
- * Получает глобальные разрешения пользователя из store (JWT).
  * @returns {Set<String>}
  */
 export const getGlobalPermissions = () => {
@@ -54,8 +48,6 @@ export const getGlobalPermissions = () => {
 };
 
 /**
- * Проверяет, имеет ли пользователь глобальное разрешение.
- * @param {string} permission - Имя разрешения
  * @returns {boolean}
  */
 export const hasGlobalPermission = (permission) => {
@@ -63,8 +55,7 @@ export const hasGlobalPermission = (permission) => {
 };
 
 /**
- * Очищает кэш разрешений.
- * @param {number} [treeNodeId] - (Опционально) Очистить кэш только для этого узла.
+ * @param {number} [treeNodeId] - (необов'язково) Очистити кеш лише для цього вузла.
  */
 export const clearPermissionCache = (treeNodeId = null) => {
     const userId = computed(() => store.getters.getCurrentUserId).value;

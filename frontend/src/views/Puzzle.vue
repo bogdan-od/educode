@@ -1,14 +1,10 @@
-<!-- Основний шаблон компонента задачі -->
 <template>
     <section class="puzzle">
-        <!-- Ліва колонка з інформацією про задачу -->
         <div v-if="isLoading" class="col" :class="{'loading': isLoading}">
             <Preloader />
         </div>
         <div v-else class="col">
-            <!-- Заголовок головоломки -->
             <h1>{{ puzzle.title }}</h1>
-            <!-- Інформація про час та бали -->
             <div class="about">
                 <p><i class="fa-solid fa-stopwatch"></i> Ліміт часу: {{ puzzle.timeLimit }} с</p>
                 <p><i class="fa-solid fa-star"></i> Кількість балів: {{ puzzle.score }}</p>
@@ -25,17 +21,13 @@
                 </div>
             </template>
             <hr>
-            <!-- Опис головоломки -->
             <p>{{ puzzle.description }}</p>
             <hr>
-            <!-- HTML-контент задачі -->
-            <p v-html="puzzle.content"></p>
+            <p v-html="sanitizedContent"></p>
             <hr>
-            <!-- Секція з прикладами -->
             <template v-if="puzzle.puzzleData != null && puzzle.puzzleData.length > 0">
                 <h2>Приклади:</h2>
                 <div class="data">
-                    <!-- Цикл по тестовим даним -->
                     <div v-for="data in puzzle.puzzleData" class="item" :key="data.id">
                         <div class="input">
                             <p>Вхідні дані</p>
@@ -85,11 +77,9 @@
                 </div>
                 <hr>
             </template>
-            <!-- Інформація про автора -->
             <p>Автор: <Link :to="`/user/${puzzle.author ?? ''}`"><i class="fa-solid fa-at"></i>{{ puzzle.author ?? '' }}</Link></p>
         </div>
 
-        <!-- Права колонка з редактором коду -->
         <div class="col">
             <CodeEditor 
                 :puzzle-id="puzzle.id" 
@@ -120,6 +110,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import DOMPurify from 'dompurify'
 import { useStore } from 'vuex'
 import { useRoute, useRouter } from 'vue-router'
 import apiClient from '@/axios'
@@ -130,23 +121,20 @@ import Preloader from '@/components/Preloader.vue'
 import Link from '@/components/Link.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
 
-// Композабли
 const store = useStore()
 const route = useRoute()
 const router = useRouter()
 
-// Реф на дочірній компонент
 const codeEditorRef = ref(null)
 
-// Реактивні дані
 const isLoading = ref(true)
 const puzzle = ref({
-    decisions: [], // Масив рішень користувачів
+    decisions: [],
 })
 const contextHomeworkId = ref(null)
 const contextTreeNodeId = ref(null)
 
-// Обчислювані властивості
+const sanitizedContent = computed(() => DOMPurify.sanitize(puzzle.value.content ?? '', { USE_PROFILES: { html: true } }))
 const programmingLanguages = computed(() => store.getters.programmingLanguages)
 const userRoles = computed(() => store.getters.getUserPermissions)
 const currentUsername = computed(() => store.getters.getCurrentUsername)
@@ -157,7 +145,6 @@ const canManage = computed(() =>
     (hasGlobalPermission('MAKE_PUZZLE_INVISIBLE') || hasGlobalPermission('MAKE_PUZZLE_VISIBLE'))
 )
 
-// Методи
 const addErrorMessage = (message) => {
     store.dispatch('addErrorMessage', message)
 }
@@ -166,7 +153,6 @@ const addSuccessMessage = (message) => {
     store.dispatch('addSuccessMessage', message)
 }
 
-// Отримання даних задачі з сервера
 const updatePuzzle = async () => {
     isLoading.value = true;
     
@@ -195,7 +181,6 @@ const updatePuzzle = async () => {
             hour12: false
         }
 
-        // Форматування дати та мови для кожного рішення
         puzzle.value.decisions.forEach((decision) => {
             const date = new Date(decision.createdAt)
             decision.createdAt = date.toLocaleString('uk-UA', dateOptions)
@@ -225,12 +210,10 @@ const updatePuzzle = async () => {
     }
 }
 
-// Спостерігачі
 watch(() => route.params.id, () => {
     updatePuzzle()
 })
 
-// Хуки життєвого циклу
 onMounted(() => {
     updatePuzzle()
 })
@@ -243,12 +226,10 @@ onMounted(() => {
     color: rgba(236, 68, 68, 0.781);
 }
 
-/* Головний контейнер для головоломки з двома колонками */
 .puzzle {
     @include display-flex($justify-content: space-between, $align-items: flex-start);
     width: 100%;
     
-    /* Стилі для колонок */
     .col {
         width: 48%;
         position: relative;
@@ -264,7 +245,6 @@ onMounted(() => {
             margin-left: 35px;
         }
 
-        /* Адаптивність для мобільних пристроїв */
         @media (max-width: 1024px) {
             width: 100%;
 
@@ -279,7 +259,6 @@ onMounted(() => {
         }
     }
 
-    /* Секція з вхідними та вихідними даними */
     .data {
         @include display-flex($flex-direction: column);
         gap: 20px;
@@ -289,7 +268,6 @@ onMounted(() => {
             @include display-flex($justify-content: space-between);
             gap: 5px;
 
-            /* Блоки вхідних та вихідних даних */
             .input, .output {
                 width: calc(50% - 20px);
 
@@ -313,7 +291,6 @@ onMounted(() => {
     }
 }
 
-/* Секція з розв'язками інших користувачів */
 .decisions {
     @include display-flex($flex-direction: column, $align-items: flex-start);
     margin-top: 30px;
@@ -324,7 +301,6 @@ onMounted(() => {
         font-size: 28px;
     }
 
-    /* Стилі для окремого розв'язку */
     .decision {
         @include display-flex($flex-direction: column, $align-items: flex-start);
         background-color: var(--weak-color);
@@ -334,7 +310,6 @@ onMounted(() => {
         width: 100%;
         gap: 10px;
 
-        /* Індикатори статусу розв'язку */
         .isRunning, .isCorrect {
             position: absolute;
             top: -7.5px;
@@ -353,7 +328,6 @@ onMounted(() => {
             left: -7.5px;
         }
 
-        /* Інформація про розв'язок */
         .decision-info {
             @include display-flex($justify-content: space-between);
             gap: 10px;

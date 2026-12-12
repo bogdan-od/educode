@@ -5,9 +5,6 @@ import com.educode.educodeApi.DTO.user.UserDTO;
 
 import java.time.LocalDateTime;
 
-/**
- * DTO клас для передачі даних про рішення користувача.
- */
 public class DecisionDTO {
     private Long id;
     private String language;
@@ -18,16 +15,9 @@ public class DecisionDTO {
     private UserDTO user;
     private String code;
 
-    /**
-     * Конструктор за замовчуванням для створення порожнього об'єкту DecisionDTO
-     */
     public DecisionDTO() {
     }
 
-//    /**
-//     * Конструктор для створення DTO об'єкту з існуючого рішення
-//     * @param decision об'єкт рішення з якого створюється DTO
-//     */
 //    public DecisionDTO(Decision decision) {
 //        this.id = decision.getId();
 //        this.language = decision.getLanguage();

@@ -2,6 +2,7 @@ package com.educode.educodeApi.services;
 
 import com.educode.educodeApi.enums.PermissionType;
 import com.educode.educodeApi.enums.TreeNodeType;
+import com.educode.educodeApi.exceptions.BadRequestError;
 import com.educode.educodeApi.exceptions.NotFoundError;
 import com.educode.educodeApi.exceptions.ServerError;
 import com.educode.educodeApi.lazyinit.GroupInclude;
@@ -53,27 +54,17 @@ public class TreeNodeService {
         this.lazyInitializerService = lazyInitializerService;
     }
 
-    /**
-     * Проверяет наличие разрешения у пользователя в узле с учетом наследования
-     * ИСПРАВЛЕНО: Теперь использует один нативный SQL-запрос (CTE).
-     */
     @Transactional(readOnly = true)
     public boolean hasPermission(Supplier<TreeNode> treeNode, User user, PermissionType permissionType) {
         return hasPermission(treeNode.get(), user, permissionType);
     }
 
-    /**
-     * Проверяет наличие разрешения у пользователя в узле с учетом наследования
-     * ИСПРАВЛЕНО: Теперь использует один нативный SQL-запрос (CTE).
-     */
     @Transactional(readOnly = true)
     public boolean hasPermission(TreeNode treeNode, User user, PermissionType permissionType) {
         if (treeNode == null || user == null || user.getId() == null || permissionType == null) {
             return false;
         }
 
-        // Используем новый метод репозитория
-        // Передаем .getCode() (Integer) в нативный запрос
         return treeNodeRepository.hasPermissionInNodeOrAncestors(
                 treeNode.getId(),
                 user.getId(),
@@ -87,59 +78,45 @@ public class TreeNodeService {
         return treeNodeRepository.getMaxRolePriorityInNodeOrAncestors(treeNode.getId(), user.getId());
     }
 
-    /**
-     * Проверяет разрешение с учетом глобального контекста
-     */
+    @Transactional(readOnly = true)
+    public long checkAssignableRoles(TreeNode treeNode, User actor, Set<Role> roles) {
+        long maxPriority = getMaxRolePriorityInNodeOrAncestors(treeNode, actor);
+        if (roles.stream().anyMatch(role -> role.getPriority() == null || role.getPriority() > maxPriority)) {
+            throw new BadRequestError("Ви не можете призначити роль, що має пріоритет вище за ваш");
+        }
+        return maxPriority;
+    }
+
     @Transactional(readOnly = true)
     public boolean hasGlobalPermission(TreeNode treeNode, User user, PermissionType permissionType) {
-        // Проверяем глобальное разрешение пользователя
         if (treeNode == null && user.hasPermission(permissionType)) {
             return true;
         }
 
-        // Проверяем в иерархии (теперь это быстрый запрос)
         return treeNode != null && hasPermission(treeNode, user, permissionType);
     }
 
-    /**
-     * Проверяет членство пользователя в узле с учетом наследования
-     * ИСПРАВЛЕНО: Теперь использует один нативный SQL-запрос (CTE).
-     */
     @Transactional(readOnly = true)
     public boolean isMember(Supplier<TreeNode> treeNode, User user) {
         return isMember(treeNode.get(), user);
     }
 
-    /**
-     * Проверяет членство пользователя в узле с учетом наследования
-     * ИСПРАВЛЕНО: Теперь использует один нативный SQL-запрос (CTE).
-     */
     @Transactional(readOnly = true)
     public boolean isMember(TreeNode treeNode, User user) {
         if (treeNode == null || user == null || user.getId() == null) {
             return false;
         }
-        // Используем новый метод репозитория
         return treeNodeRepository.isMemberOfNodeOrAncestors(treeNode.getId(), user.getId()) != 0;
     }
 
-    /**
-     * Проверяет наличие ресурса (Puzzle) в узле с учетом наследования
-     * ИСПРАВЛЕНО: Теперь использует один нативный SQL-запрос (CTE).
-     */
     @Transactional(readOnly = true)
     public boolean hasResource(TreeNode treeNode, Puzzle puzzle) {
         if (treeNode == null || puzzle == null || puzzle.getId() == null) {
             return false;
         }
-        // Используем новый метод репозитория
         return treeNodeRepository.hasResourceInNodeOrAncestors(treeNode.getId(), puzzle.getId()) != 0;
     }
 
-    /**
-     * Проверяет, является ли один узел потомком другого
-     * (Этот метод можно также оптимизировать с помощью CTE, если он станет узким местом)
-     */
     @Transactional(readOnly = true)
     public boolean isDescendantOf(TreeNode potentialAncestor, TreeNode potentialDescendant) {
         if (potentialAncestor == null || potentialDescendant == null) return false;
@@ -148,31 +125,42 @@ public class TreeNodeService {
         if (ancestorId == null || currentId == null) return false;
         if (Objects.equals(ancestorId, currentId)) return true;
 
-        // Идем вверх по parentId до корня
+        Set<Long> visited = new HashSet<>();
         TreeNode current = treeNodeRepository.findById(currentId).orElse(null);
-        while (current != null && current.getParentId() != null) {
+        while (current != null && current.getParentId() != null && visited.add(current.getId())) {
             if (Objects.equals(current.getParentId(), ancestorId)) return true;
             current = treeNodeRepository.findById(current.getParentId()).orElse(null);
         }
         return false;
     }
 
-    /**
-     * Проверяет наличие дочерних элементов
-     */
+    @Transactional
+    public void changeParent(TreeNode treeNode, TreeNode newParent) {
+        TreeNode current = treeNodeRepository.lockById(treeNode.getId()).orElseThrow(NotFoundError::new);
+        TreeNode parent = newParent == null ? null
+                : treeNodeRepository.lockById(newParent.getId()).orElseThrow(NotFoundError::new);
+        if (parent != null && !Boolean.TRUE.equals(parent.getCanHaveChildren())) {
+            throw new BadRequestError("Неможливо перемістити вузол до вказаного батька");
+        }
+        Set<Long> visited = new HashSet<>();
+        visited.add(current.getId());
+        for (TreeNode ancestor = parent; ancestor != null;) {
+            if (!visited.add(ancestor.getId())) {
+                throw new BadRequestError("Неможливо перемістити вузол до вказаного батька");
+            }
+            Long parentId = ancestor.getParentId();
+            ancestor = parentId == null ? null
+                    : treeNodeRepository.lockById(parentId).orElseThrow(NotFoundError::new);
+        }
+        current.setParent(parent);
+    }
+
     @Transactional(readOnly = true)
     public boolean hasChildren(TreeNode treeNode) {
         if (treeNode == null) return false;
-        // Оптимизация: используем existsByParent вместо загрузки всей коллекции
         return treeNodeRepository.existsByParent(treeNode);
     }
 
-    /**
-     * Получает всех потомков узла рекурсивно
-     * (ВНИМАНИЕ: Этот метод все еще загружает всех потомков в память.
-     * Если он нужен для hasPermission/isMember, он больше не используется.
-     * Если он используется для других целей, его тоже можно переписать на CTE.)
-     */
     @Transactional(readOnly = true)
     public List<TreeNode> getAllDescendants(TreeNode treeNode) {
         if (treeNode == null) return List.of();
@@ -180,52 +168,38 @@ public class TreeNodeService {
         List<TreeNode> result = new ArrayList<>();
         result.add(treeNode);
 
-        // Загружаем детей явно, если они LAZY
+        // Явно завантажуємо дітей, якщо вони lazy
         TreeNode loadedNode = treeNodeRepository.findByIdWithChildren(treeNode.getId()).orElse(null);
         if (loadedNode == null) return result;
 
         if (loadedNode.getChildren() != null) {
             for (TreeNode child : loadedNode.getChildren()) {
-                result.addAll(getAllDescendants(child)); // Рекурсивный вызов
+                result.addAll(getAllDescendants(child));
             }
         }
 
         return result;
     }
 
-    /**
-     * Получает все ресурсы, доступные в узле (включая унаследованные)
-     * ИСПРАВЛЕНО: Принимает Pageable и делегирует репозиторию.
-     */
     @Transactional(readOnly = true)
     public Page<Long> getAllAccessiblePuzzlesIds(TreeNode treeNode, Pageable pageable) {
         if (treeNode == null) return Page.empty();
-        // Используем новый метод репозитория с CTE
         Page<Long> ids = treeNodeRepository.findAllAccessiblePuzzles(treeNode.getId(), pageable);
         return ids;
     }
 
-    /**
-     * Создает новый узел дерева
-     */
     @Transactional
     public TreeNode createTreeNode(TreeNode parent, Boolean canHaveChildren) {
         TreeNode treeNode = new TreeNode(parent, canHaveChildren);
         return treeNodeRepository.save(treeNode);
     }
 
-    /**
-     * Создает новый узел дерева
-     */
     @Transactional
     public TreeNode createTreeNode(TreeNode parent, TreeNodeType type, Boolean canHaveChildren) {
         TreeNode treeNode = new TreeNode(parent, canHaveChildren, type);
         return treeNodeRepository.save(treeNode);
     }
 
-    /**
-     * Удаляет узел дерева
-     */
     @Transactional
     public void deleteTreeNode(TreeNode treeNode) {
         if (treeNode != null) {
@@ -233,17 +207,11 @@ public class TreeNodeService {
         }
     }
 
-    /**
-     * Находит узел по ID
-     */
     @Transactional(readOnly = true)
     public TreeNode findById(Long id) {
         return id != null ? treeNodeRepository.findById(id).orElse(null) : null;
     }
 
-    /**
-     * Сохраняет изменения в узле
-     */
     @Transactional
     public TreeNode save(TreeNode treeNode) {
         return treeNodeRepository.save(treeNode);
@@ -254,7 +222,6 @@ public class TreeNodeService {
         List<Long> breadcrumbIds = treeNodeRepository.getBreadcrumbIds(treeNode.getId());
         List<TreeNode> nodes = treeNodeRepository.findAllById(breadcrumbIds);
 
-        // Сортируем в том же порядке, что и breadcrumbIds
         Map<Long, TreeNode> nodeMap = nodes.stream()
                 .collect(Collectors.toMap(TreeNode::getId, Function.identity()));
 

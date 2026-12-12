@@ -30,7 +30,6 @@ public class RoleService {
             role.setDescription(description);
             return roleRepository.save(role);
         } else {
-            // Обновляем permissions если роль уже существует
             existingRole.setPermissions(permissions);
             existingRole.setDescription(description);
             existingRole.setPriority(rank);
@@ -65,21 +64,16 @@ public class RoleService {
                 lowRole != null ? lowRole.getPriority() : null, upperRole != null ? upperRole.getPriority() : null);
     }
 
-    /**
-     * Инициализирует базовые роли в системе
-     */
     @Transactional
     public void initializeDefaultRoles() {
         Role simpleUser = createRoleIfNotExists("USER",
                 "Користувач",
                 Set.of(PermissionType.CREATE_PUZZLES), RoleScope.GLOBAL, 0L);
 
-        // SUPER_ADMIN - все права
         Role superAdmin = createRoleIfNotExists("SUPER_ADMIN",
                 "Суперадміністратор з повним доступом",
                 Set.of(PermissionType.values()), RoleScope.GLOBAL, Long.MAX_VALUE);
 
-        // ADMIN - административные права
         Role admin = createRoleIfNotExists("ADMIN",
                 "Адміністратор платформи",
                 Set.of(
@@ -101,7 +95,6 @@ public class RoleService {
                         PermissionType.VIEW_ALL_PUZZLES
                 ), RoleScope.GLOBAL, simpleUser, superAdmin);
 
-        // TEACHER - права преподавателя
         Role teacher = createRoleIfNotExists("TEACHER",
                 "Викладач",
                 Set.of(
@@ -117,12 +110,10 @@ public class RoleService {
                         PermissionType.VIEW_HOMEWORK_DECISIONS_CODE
                 ), RoleScope.GROUP, simpleUser, admin);
 
-        // MEMBER - базовый участник
         Role member = createRoleIfNotExists("MEMBER",
                 "Учасник",
                 Set.of(), RoleScope.NODE_AND_GROUP, 0L);
 
-        // STUDENT - права студента
         Role student = createRoleIfNotExists("STUDENT",
                 "Студент",
                 Set.of(
@@ -192,22 +183,12 @@ public class RoleService {
                 ), RoleScope.GLOBAL, 0L);
     }
 
-    /**
-     * Находит роль по типу
-     * @param roleType тип роли
-     * @return найденная роль или null
-     */
     @Transactional(readOnly = true)
     public Role findByType(String roleType) {
         if (roleType == null) return null;
         return roleRepository.findByName(roleType).orElse(null);
     }
 
-    /**
-     * Находит роли по типам
-     * @param roleTypes набор типов ролей
-     * @return набор найденных ролей
-     */
     @Transactional(readOnly = true)
     public Set<Role> findRolesByTypes(Set<String> roleTypes) {
         if (roleTypes == null || roleTypes.isEmpty()) return Set.of();

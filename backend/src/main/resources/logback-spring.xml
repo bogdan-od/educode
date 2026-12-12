@@ -1,8 +1,6 @@
 <configuration>
-    <!-- Берём дефолтную настройку Spring Boot -->
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
-    <!-- Консольный аппендер от Spring Boot -->
     <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
 
     <appender name="Console" class="ch.qos.logback.core.ConsoleAppender">
@@ -27,7 +25,6 @@
     <logger name="org.hibernate" level="INFO"/>
     <logger name="com.educode.educodeApi" level="DEBUG"/>
 
-    <!-- Устанавливаем уровень логирования по умолчанию -->
     <root level="INFO">
         <appender-ref ref="Console"/>
 <!--        <appender-ref ref="File"/>-->

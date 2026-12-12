@@ -2,10 +2,6 @@ package com.educode.educodeApi.DTO.code;
 
 import jakarta.validation.constraints.Size;
 
-/**
- * Клас DTO для передачі даних про виконання коду
- * Містить інформацію про вхідні дані, мову програмування та код для виконання
- */
 public class CodeExecuteDTO {
     @Size(max = 100000, message = "Код не може бути більше за 100000 символів")
     private String code;

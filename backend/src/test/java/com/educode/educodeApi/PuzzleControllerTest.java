@@ -29,10 +29,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 public class PuzzleControllerTest extends AbstractIntegrationTest {
 
-    // ИСПРАВЛЕНИЕ: Очищаем репозиторий перед каждым тестом
     @BeforeEach
     public void setupPuzzles() {
-        // Решает проблему "expected: 1, actual: 16"
+        // Вирішує проблему "expected: 1, actual: 16"
         puzzleRepository.deleteAll();
     }
 
@@ -49,17 +48,15 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
             dto.setScore(10f); // 10 + 0
             dto.setPuzzleData(Set.of(
                     new PuzzleDataCreateDTO("in1", "out1", 10f),
-                    new PuzzleDataCreateDTO("in2", "out2", 0f) // Тест с 0 очков
+                    new PuzzleDataCreateDTO("in2", "out2", 0f) // Тест з 0 балів
             ));
         } else if (taskType == TaskType.FULL_INTERACTIVE) {
             dto.setScore(100f);
-            dto.setPuzzleData(Set.of()); // Интерактивные задачи не имеют данных
+            dto.setPuzzleData(Set.of()); // Інтерактивні завдання не мають даних
         }
 
         return dto;
     }
-
-    // --- Тесты на POST /api/puzzles/add ---
 
     @Test
     public void testAddPuzzle_Success_NonInteractive() throws Exception {
@@ -73,7 +70,6 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is("Завдання успішно додано!")));
 
-        // ИСПРАВЛЕНИЕ: Теперь `count()` будет 1, т.к. deleteAll() отработал в @BeforeEach
         assertEquals(1, puzzleRepository.count());
         Puzzle puzzle = puzzleRepository.findAll().get(0);
         assertEquals(dto.getTitle(), puzzle.getTitle());
@@ -85,13 +81,12 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         User author = setupUser("author", PermissionType.CREATE_PUZZLES);
         loginUser(author);
         PuzzleCreateDTO dto = createValidPuzzleDTO(TaskType.FULL_INTERACTIVE);
-        // ИСПРАВЛЕНИЕ: getTestChecker(author) теперь создает чекер, принадлежащий автору
         dto.setCheckerId(getTestChecker(author).getId());
 
         mvc.perform(post("/api/puzzles/add")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
-                .andExpect(status().isOk()); // Ожидаем 200
+                .andExpect(status().isOk());
 
         Puzzle puzzle = puzzleRepository.findAll().get(0);
         assertEquals(TaskType.FULL_INTERACTIVE, puzzle.getTaskType());
@@ -100,26 +95,21 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
 
     @Test
     public void testAddPuzzle_Fail_Unauthenticated() throws Exception {
-        // Не логиним пользователя (loginUser не вызывается)
         PuzzleCreateDTO dto = createValidPuzzleDTO(TaskType.NON_INTERACTIVE);
 
         mvc.perform(post("/api/puzzles/add")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
-                .andExpect(status().isUnauthorized()); // Ожидаем 401
+                .andExpect(status().isUnauthorized());
     }
-
-    // ИСПРАВЛЕНИЕ: Тест удален, т.к. роль "USER" (которую получают все)
-    // УЖЕ ИМЕЕТ право CREATE_PUZZLES по бизнес-логике в RoleService.
-    // Тест `testAddPuzzle_Fail_NoPermission` был некорректен.
 
     @Test
     public void testAddPuzzle_Fail_PublishPermission() throws Exception {
-        // Пользователь с правом создания, но без права публикации
+        // Користувач з правом створення, але без права публікації
         User creator = setupUser("creator", PermissionType.CREATE_PUZZLES);
         loginUser(creator);
         PuzzleCreateDTO dto = createValidPuzzleDTO(TaskType.NON_INTERACTIVE);
-        dto.setVisible(true); // Пытаемся опубликовать
+        dto.setVisible(true);
 
         mvc.perform(post("/api/puzzles/add")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -133,7 +123,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         User author = setupUser("author", PermissionType.CREATE_PUZZLES);
         loginUser(author);
         PuzzleCreateDTO dto = createValidPuzzleDTO(TaskType.NON_INTERACTIVE);
-        dto.setTitle("123"); // Невалидное (min = 5)
+        dto.setTitle("123"); // Невалідне (min = 5)
 
         mvc.perform(post("/api/puzzles/add")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -147,7 +137,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         User author = setupUser("author", PermissionType.CREATE_PUZZLES);
         loginUser(author);
         PuzzleCreateDTO dto = createValidPuzzleDTO(TaskType.NON_INTERACTIVE);
-        // Все тесты с очками > 0
+        // Усі тести з балами > 0
         dto.setPuzzleData(Set.of(
                 new PuzzleDataCreateDTO("in1", "out1", 10f),
                 new PuzzleDataCreateDTO("in2", "out2", 5f)
@@ -167,7 +157,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         loginUser(author);
         PuzzleCreateDTO dto = createValidPuzzleDTO(TaskType.FULL_INTERACTIVE);
         dto.setCheckerId(getTestChecker(author).getId());
-        // Интерактивная задача не должна иметь puzzleData
+        // Інтерактивне завдання не повинно мати puzzleData
         dto.setPuzzleData(Set.of(new PuzzleDataCreateDTO("in1", "out1", 0f)));
 
         mvc.perform(post("/api/puzzles/add")
@@ -182,7 +172,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         User author = setupUser("author", PermissionType.CREATE_PUZZLES);
         loginUser(author);
         PuzzleCreateDTO dto = createValidPuzzleDTO(TaskType.NON_INTERACTIVE);
-        dto.setPuzzleData(null); // NON_INTERACTIVE требует puzzleData
+        dto.setPuzzleData(null); // NON_INTERACTIVE вимагає puzzleData
 
         mvc.perform(post("/api/puzzles/add")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -191,14 +181,12 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.error", containsString("менше двох")));
     }
 
-    // --- Тесты на GET /api/puzzles/get/{id} ---
-
     @Test
     public void testGetPuzzle_Success_Public() throws Exception {
         User author = setupUser("author");
         Puzzle puzzle = createPuzzle("Public Puzzle", author, true);
 
-        User viewer = setupUser("viewer"); // "Логиним" другого пользователя
+        User viewer = setupUser("viewer");
         loginUser(viewer);
 
         mvc.perform(get("/api/puzzles/get/{id}", puzzle.getId()))
@@ -220,7 +208,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         User author = setupUser("author");
         Puzzle puzzle = createPuzzle("Private Puzzle", author, false);
 
-        User viewer = setupUser("viewer"); // Другой пользователь
+        User viewer = setupUser("viewer"); // Інший користувач
         loginUser(viewer);
 
         mvc.perform(get("/api/puzzles/get/{id}", puzzle.getId()))
@@ -232,7 +220,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         User author = setupUser("author");
         Puzzle puzzle = createPuzzle("Private Puzzle", author, false);
 
-        loginUser(author); // "Логиним" автора
+        loginUser(author);
 
         mvc.perform(get("/api/puzzles/get/{id}", puzzle.getId()))
                 .andExpect(status().isOk())
@@ -255,14 +243,13 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
     @Test
     public void testGetPuzzle_Success_ViaTreeNode() throws Exception {
         User author = setupUser("author");
-        Puzzle puzzle = createPuzzle("Node Puzzle", author, false); // Невидимая задача
+        Puzzle puzzle = createPuzzle("Node Puzzle", author, false); // Невидиме завдання
 
         User viewer = setupUser("viewer");
         loginUser(viewer);
         Node node = createNode("Test Node", null);
-        setupMember(node.getTreeNode(), viewer, "STUDENT"); // Делаем пользователя участником
+        setupMember(node.getTreeNode(), viewer, "STUDENT");
 
-        // Добавляем задачу в узел
         node.getTreeNode().addPuzzle(puzzle);
         treeNodeRepository.save(node.getTreeNode());
 
@@ -280,8 +267,8 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         User viewer = setupUser("viewer");
         loginUser(viewer);
         Node node = createNode("Test Node", null);
-        Node otherNode = createNode("Other Node", null); // Другой узел
-        setupMember(otherNode.getTreeNode(), viewer, "STUDENT"); // Пользователь в ДРУГОМ узле
+        Node otherNode = createNode("Other Node", null); // Інший вузол
+        setupMember(otherNode.getTreeNode(), viewer, "STUDENT"); // Користувач в іншому вузлі
 
         node.getTreeNode().addPuzzle(puzzle);
         treeNodeRepository.save(node.getTreeNode());
@@ -290,8 +277,6 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
                         .param("treeNodeId", node.getTreeNode().getId().toString()))
                 .andExpect(status().isNotFound());
     }
-
-    // --- Тесты на PUT /api/puzzles/edit/{id} ---
 
     @Test
     public void testEditPuzzle_Success() throws Exception {
@@ -302,7 +287,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         PuzzleUpdateDTO updateDTO = new PuzzleUpdateDTO();
         updateDTO.setTitle("New Valid Title");
         updateDTO.setDescription("Valid puzzle description");
-        updateDTO.setContent("Valid puzzle content longer than 20 chars"); // ИСПРАВЛЕНО
+        updateDTO.setContent("Valid puzzle content longer than 20 chars");
         updateDTO.setTimeLimit(puzzle.getTimeLimit());
         updateDTO.setEnabled(true);
         updateDTO.setVisible(false);
@@ -330,7 +315,7 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         PuzzleUpdateDTO updateDTO = new PuzzleUpdateDTO();
         updateDTO.setTitle("New Valid Title");
         updateDTO.setDescription("Valid puzzle description");
-        updateDTO.setContent("Valid puzzle content longer than 20 chars"); // ИСПРАВЛЕНО
+        updateDTO.setContent("Valid puzzle content longer than 20 chars");
         updateDTO.setTimeLimit(puzzle.getTimeLimit());
         updateDTO.setEnabled(true);
         updateDTO.setVisible(false);
@@ -356,11 +341,11 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         PuzzleUpdateDTO updateDTO = new PuzzleUpdateDTO();
         updateDTO.setTitle(puzzle.getTitle());
         updateDTO.setDescription(puzzle.getDescription());
-        updateDTO.setContent("Valid puzzle content longer than 20 chars"); // ИСПРАВЛЕНО
+        updateDTO.setContent("Valid puzzle content longer than 20 chars");
         updateDTO.setTimeLimit(puzzle.getTimeLimit());
         updateDTO.setEnabled(true);
         updateDTO.setVisible(false);
-        updateDTO.setPuzzleData(Set.of()); // Пустой сет
+        updateDTO.setPuzzleData(Set.of());
 
         mvc.perform(put("/api/puzzles/edit/{id}", puzzle.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -369,7 +354,39 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.error", containsString("кількість тест-кейсів повинна не змінюватись")));
     }
 
-    // --- Тесты на DELETE /api/puzzles/delete/{id} ---
+    @Test
+    public void testEditPuzzle_Success_KeepsPuzzleDataOutput() throws Exception {
+        User author = setupUser("author");
+        loginUser(author);
+        Puzzle puzzle = createPuzzle("Puzzle With Output", author, false);
+        puzzle.setPuzzleData(new HashSet<>(List.of(
+                new PuzzleData(null, puzzle, "in", "old out", 0f)
+        )));
+        puzzle = puzzleRepository.save(puzzle);
+
+        PuzzleDataUpdateDTO dataUpdateDTO = new PuzzleDataUpdateDTO();
+        dataUpdateDTO.setId(puzzle.getPuzzleData().iterator().next().getId());
+        dataUpdateDTO.setInput("in");
+        dataUpdateDTO.setOutput("new out");
+
+        PuzzleUpdateDTO updateDTO = new PuzzleUpdateDTO();
+        updateDTO.setTitle(puzzle.getTitle());
+        updateDTO.setDescription(puzzle.getDescription());
+        updateDTO.setContent("Valid puzzle content longer than 20 chars");
+        updateDTO.setTimeLimit(puzzle.getTimeLimit());
+        updateDTO.setEnabled(true);
+        updateDTO.setVisible(false);
+        updateDTO.setPuzzleData(Set.of(dataUpdateDTO));
+
+        mvc.perform(put("/api/puzzles/edit/{id}", puzzle.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateDTO)))
+                .andExpect(status().isOk());
+
+        puzzleRepository.flush();
+        Puzzle updatedPuzzle = puzzleRepository.findById(puzzle.getId()).get();
+        assertEquals("new out", updatedPuzzle.getPuzzleData().iterator().next().getOutput());
+    }
 
     @Test
     public void testDeletePuzzle_Success() throws Exception {
@@ -443,7 +460,6 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
 
     @Test
     public void testEditPuzzle_Fail_MakeInvisibleWithActiveHomework() throws Exception {
-        // 1. Создаем инфраструктуру
         User teacher = setupUser("hw_teacher");
         User student = setupUser("hw_student");
         Group group = createGroup("Test Group for HW", null);
@@ -455,10 +471,8 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         Homework homework = new Homework("Active HW", "...", group, puzzle, LocalDateTime.now().plusDays(7));
         homeworkRepository.save(homework);
 
-        // 5. Логинимся как автор
         loginUser(teacher);
 
-        // 6. Создаем DTO, пытающийся сделать задачу невидимой
         PuzzleUpdateDTO updateDTO = new PuzzleUpdateDTO();
         updateDTO.setTitle(puzzle.getTitle());
         updateDTO.setDescription(puzzle.getDescription());
@@ -466,9 +480,8 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
         updateDTO.setTimeLimit(puzzle.getTimeLimit());
         updateDTO.setEnabled(true);
         updateDTO.setVisible(false);
-        updateDTO.setPuzzleData(Set.of()); // (для NON_INTERACTIVE, но без данных)
+        updateDTO.setPuzzleData(Set.of()); // (для NON_INTERACTIVE, але без даних)
 
-        // 7. Ожидаем ошибку
         mvc.perform(put("/api/puzzles/edit/{id}", puzzle.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateDTO)))
@@ -476,9 +489,6 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code", containsString("CHANGE_VISIBILITY_ERROR")));
     }
 
-    /*
-     * Тестирует административный эндпоинт /make-invisible
-     */
     @Test
     public void testMakePuzzleInvisible_Success_Admin() throws Exception {
         User author = setupUser("author");
@@ -492,15 +502,12 @@ public class PuzzleControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.visible", is(false)));
     }
 
-    /*
-     * Тестирует, что автор НЕ может использовать административный эндпоинт
-     */
     @Test
     public void testMakePuzzleInvisible_Fail_Author() throws Exception {
         User author = setupUser("author");
         Puzzle puzzle = createPuzzle("Visible Puzzle", author, true);
 
-        loginUser(author); // Логинимся как автор
+        loginUser(author);
 
         mvc.perform(put("/api/puzzles/{puzzleId}/make-invisible", puzzle.getId()))
                 .andExpect(status().isForbidden())

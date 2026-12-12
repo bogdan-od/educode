@@ -7,10 +7,6 @@ import java.util.*;
 import java.util.function.Supplier;
 
 
-/**
- * Lightweight descriptor of how to log an event. Keeps only suppliers / templates
- * so the thrown exception stays serializable/testable and free of logger API.
- */
 public record LogDescriptor(
         LogLevel level,
         String messageTemplate,

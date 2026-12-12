@@ -9,10 +9,8 @@
         </div>
 
         <template v-else-if="user">
-            <!-- BREADCRUMBS -->
             <BreadcrumbNavigation :homeRoute="{ name: 'Головна', to: '/' }" :crumbs="[{ name: user.name }]" />
 
-            <!-- ШАПКА ПРОФИЛЯ -->
             <div class="user-header-card">
                 <div class="user-avatar">
                     <i class="fa-solid fa-user"></i>
@@ -34,13 +32,10 @@
                 </div>
             </div>
 
-            <!-- ПЕРЕКЛЮЧАТЕЛЬ КОНТЕНТА -->
             <SegmentedControl :options="contentTabs" v-model="activeView" class="content-tabs" />
 
-            <!-- ЛЕНИВО ЗАГРУЖАЕМЫЙ КОНТЕНТ -->
             <div class="user-content">
                 
-                <!-- РЕШЕНИЯ -->
                 <div v-if="activeView === 'decisions'" class="content-section">
                     <h2>Останні найкращі рішення</h2>
                     <div v-if="user.decisions && user.decisions.length > 0" class="decisions-list">
@@ -63,10 +58,9 @@
                         </div>
                     </div>
                     <p v-else class="empty-message">Користувач ще не має рішень.</p>
-                    <!-- Примечание: Пагинация для решений не реализована, т.к. API /user/get/{login} возвращает их все сразу -->
+                    <!-- Примітка: пагінація для рішень не реалізована, бо API /user/get/{login} повертає їх усі одразу -->
                 </div>
 
-                <!-- ЗАДАЧИ -->
                 <div v-if="activeView === 'puzzles'" class="content-section">
                     <h2>Створені задачі ({{ puzzleTotal }})</h2>
                     <div v-if="contentLoading"><Preloader/></div>
@@ -90,7 +84,6 @@
                     <p v-else class="empty-message">Користувач не створив жодної задачі.</p>
                 </div>
                 
-                <!-- ВУЗЛЫ И ГРУППЫ -->
                 <div v-if="activeView === 'memberships'" class="content-section">
                     <h2>Вузли та групи ({{ membershipTotal }})</h2>
                      <div v-if="contentLoading"><Preloader/></div>
@@ -127,7 +120,7 @@
                     <p v-else class="empty-message">Користувач не є учасником жодного вузла чи групи.</p>
                 </div>
 
-                <!-- СЕССИИ (Только для владельца) -->
+                <!-- Сесії (лише для власника) -->
                 <div v-if="activeView === 'sessions' && isOwnProfile" class="content-section">
                     <h2>Активні сеанси</h2>
                     <div v-if="user.sessions && user.sessions.length > 0" class="sessions-list">
@@ -153,7 +146,6 @@
             </div>
         </template>
 
-        <!-- ROLE INFO MODAL -->
         <RoleInfoModal v-model:visible="isRoleModalVisible" :roleName="selectedRoleName" />
     </section>
 </template>
@@ -171,23 +163,21 @@ import RoleInfoModal from '@/components/RoleInfoModal.vue';
 import { handleApiError } from '@/services/errorHandler.js';
 import { getDisplayLanguageText, loadProgrammingLanguages } from '@/services/programmingLanguageService';
 
-// --- ИНИЦИАЛИЗАЦИЯ ---
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 
 const user = ref(null);
 const isLoading = ref(true);
-const contentLoading = ref(false); // Loader for tabs
-const contentLoadingMore = ref(false); // Loader for "load more"
+const contentLoading = ref(false);
+const contentLoadingMore = ref(false);
 const error = ref('');
-const activeView = ref('decisions'); // View по умолчанию
+const activeView = ref('decisions'); // View за замовчуванням
 
 const login = computed(() => route.params.login || store.getters.getCurrentUsername);
 const currentSessionId = ref(null);
 const isOwnProfile = computed(() => login.value === store.getters.getCurrentUsername);
 
-// --- ДАННЫЕ ДЛЯ ВКЛАДОК ---
 const puzzles = ref([]);
 const puzzlePage = ref(1);
 const puzzleHasNext = ref(false);
@@ -198,16 +188,13 @@ const membershipPage = ref(1);
 const membershipHasNext = ref(false);
 const membershipTotal = ref(0);
 
-// --- ROLE MODAL STATE ---
 const isRoleModalVisible = ref(false);
 const selectedRoleName = ref(null);
 const showRoleInfo = (roleName) => {
     selectedRoleName.value = roleName;
     isRoleModalVisible.value = true;
 };
-// --- END ROLE MODAL ---
 
-// Опции для SegmentedControl
 const contentTabs = computed(() => {
     const tabs = [
         { label: 'Рішення', value: 'decisions', icon: 'fa-solid fa-check' },
@@ -220,7 +207,6 @@ const contentTabs = computed(() => {
     return tabs;
 });
 
-// --- API: ОСНОВНОЙ ПРОФИЛЬ ---
 const fetchUser = async () => {
     isLoading.value = true;
     error.value = '';
@@ -230,9 +216,9 @@ const fetchUser = async () => {
     }
     try {
         const response = await apiClient.get(`/user/get/${login.value}`);
-        user.value = response.data; // UserDTO
+        user.value = response.data;
         
-        // Сессии (если есть)
+        // Сесії (якщо є)
         if (user.value.sessions) {
             const current = user.value.sessions.find(s => s.currentSession);
             if (current) {
@@ -250,17 +236,11 @@ const fetchUser = async () => {
     }
 };
 
-// --- API: ЗАГРУЗКА ВКЛАДОК ---
 const fetchPuzzles = async (page = 1) => {
     if (page === 1) contentLoading.value = true;
     else contentLoadingMore.value = true;
     
     try {
-        // API из `controllers.java` (старый `User.vue` имел `user.puzzles`)
-        // Предполагаем, что бэкенд был обновлен для поддержки пагинации здесь
-        //
-        // **ПРЕДПОЛОЖЕНИЕ**: API `GET /user/get/{login}/puzzles` существует
-        // (Как мы обсуждали, для реализации ленивой загрузки)
         const response = await apiClient.get(`/user/get/${login.value}/puzzles`, {
             params: { page: page, limit: 10 }
         });
@@ -274,8 +254,7 @@ const fetchPuzzles = async (page = 1) => {
         puzzlePage.value = page;
     } catch (err) { 
         handleApiError(err);
-        // Если API не существует, показываем ошибку в консоли
-        console.error(`API /user/get/${login.value}/puzzles не найдено. Данные не загружены.`);
+        console.error(`API /user/get/${login.value}/puzzles не знайдено. Дані не завантажено.`);
     } 
     finally { 
         contentLoading.value = false; 
@@ -289,7 +268,6 @@ const fetchMemberships = async (page = 1) => {
     else contentLoadingMore.value = true;
 
     try {
-        // Предполагаемый API, по аналогии с /my-memberships
         const response = await apiClient.get(`/tree-node/memberships/${login.value}`, {
             params: { page: page, limit: 10 }
         });
@@ -303,7 +281,7 @@ const fetchMemberships = async (page = 1) => {
         membershipPage.value = page;
     } catch (err) { 
         handleApiError(err);
-        console.error(`API /user/get/${login.value}/memberships не найдено. Данные не загружены.`);
+        console.error(`API /user/get/${login.value}/memberships не знайдено. Дані не завантажено.`);
     } 
     finally { 
         contentLoading.value = false; 
@@ -312,8 +290,6 @@ const fetchMemberships = async (page = 1) => {
 };
 const loadMoreMemberships = () => membershipHasNext.value && !contentLoadingMore.value && fetchMemberships(membershipPage.value + 1);
 
-
-// --- API: СЕССИИ ---
 const closeSession = async (id) => {
     try {
         await apiClient.delete(`/user/session/${id}`);
@@ -325,12 +301,11 @@ const closeSession = async (id) => {
 const closeCurrentSession = async () => {
     if (currentSessionId.value) {
         await closeSession(currentSessionId.value);
-        store.dispatch('logout'); // Выход из Vuex
-        router.push('/login'); // Редирект на логин
+        store.dispatch('logout');
+        router.push('/login');
     }
 };
 
-// --- WATCHERS И MOUNT ---
 watch(activeView, (newView) => {
     if (newView === 'puzzles' && puzzles.value.length === 0) {
         fetchPuzzles(1);
@@ -341,7 +316,7 @@ watch(activeView, (newView) => {
 
 watch(login, (newLogin) => {
     if (newLogin) {
-        // Сброс состояния при просмотре другого профиля
+        // Скидання стану при перегляді іншого профілю
         user.value = null;
         puzzles.value = [];
         memberships.value = [];
@@ -353,7 +328,7 @@ watch(login, (newLogin) => {
 });
 
 onMounted(async () => {
-    await loadProgrammingLanguages(); // Для отображения названий языков
+    await loadProgrammingLanguages();
     await fetchUser();
 });
 </script>
@@ -454,7 +429,6 @@ onMounted(async () => {
     }
 }
 
-// Стили для всех списков (Задачи, Узлы)
 .puzzles-list, .items-list {
     display: flex;
     flex-direction: column;
@@ -483,7 +457,6 @@ onMounted(async () => {
     }
 }
 
-// Специфично для Узлов/Групп
 .item-card {
     .item-icon { 
         font-size: 1.8em; 
@@ -518,7 +491,6 @@ onMounted(async () => {
 }
 
 
-// Стили для Решений
 .decisions-list {
     display: flex;
     flex-direction: column;
@@ -587,7 +559,6 @@ onMounted(async () => {
 }
 
 
-// Стили для Сессий
 .sessions-list {
     display: flex;
     flex-direction: column;

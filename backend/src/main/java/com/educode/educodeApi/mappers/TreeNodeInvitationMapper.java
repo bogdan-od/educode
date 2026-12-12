@@ -30,6 +30,7 @@ public class TreeNodeInvitationMapper {
                 invitation.getExpiresAt(),
                 invitation.getActive(),
                 invitation.getInvitationType().getDescription(),
+                invitation.getInvitationType().name(),
                 invitation.getAllowedTreeNode() != null ? invitation.getAllowedTreeNode().getId() : null,
                 usersCount.orElseGet(() -> invitation.getUsers() != null ? invitation.getUsers().size() : 0),
                 invitation.isCanLeaveOnJoin()

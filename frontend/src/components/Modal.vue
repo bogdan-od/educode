@@ -12,7 +12,6 @@
           :class="[modalType, theme]"
           @click.stop
         >
-          <!-- Header -->
           <div class="modal-header">
             <div class="modal-icon">
               <i :class="iconClass"></i>
@@ -27,13 +26,11 @@
             </button>
           </div>
 
-          <!-- Body -->
           <div v-if="text || $slots.default" class="modal-body">
             <pre v-if="text" class="modal-text">{{ text }}</pre>
             <slot />
           </div>
 
-          <!-- Footer -->
           <div class="modal-footer">
             <button 
               v-if="showCancelButton"
@@ -287,7 +284,6 @@ export default {
   }
 }
 
-// Цветовые схемы для разных типов
 .modal-content {
   &.success {
     .modal-icon {
@@ -395,7 +391,6 @@ export default {
   }
 }
 
-// Анимации
 .modal-backdrop-enter-active,
 .modal-backdrop-leave-active {
   transition: opacity 0.3s ease;
@@ -424,7 +419,6 @@ export default {
   transform: scale(0.95) translateY(-10px);
 }
 
-// Адаптивность
 @media (max-width: 600px) {
   .modal-content {
     margin: 16px;

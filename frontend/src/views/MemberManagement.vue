@@ -1,5 +1,4 @@
 <template>
-    <!-- BREADCRUMBS -->
     <BreadcrumbNavigation :homeRoute="{ name: 'Оглядач вузлів', to: '/nodes' }" :crumbs="breadcrumbs"/>
 
     <h1>Керування користувачами: {{ title }}</h1>
@@ -48,7 +47,6 @@
             <div v-for="user in users" :key="user.id" class="user-item">
                 <div class="user-info">
                     <p><strong>{{ user.user.name }}</strong> (@{{ user.user.login }})</p>
-                    <!-- ИЗМЕНЕНО: Роли теперь кликабельные -->
                     <p class="roles">
                         Ролі:
                         <span 
@@ -71,7 +69,6 @@
                     </button>
                 </div>
             </div>
-            <!-- PAGINATION -->
             <button v-if="hasNextPage" @click="loadMoreUsers" class="load-more-btn">
                 <Preloader v-if="loadingMore" :scale="0.5" />
                 <span v-else>Завантажити ще</span>
@@ -80,7 +77,6 @@
         <p v-else class="empty-message">У цьому вузлі немає користувачів.</p>
     </div>
 
-    <!-- Модальное окно для редактирования ролей -->
     <Modal v-model:visible="isRoleModalVisible" title="Редагувати ролі" :showCancelButton="true" @confirm="saveRoles" @cancel="isRoleModalVisible = false">
         <div v-if="editingUser">
             <p>Користувач: <strong>{{ editingUser.user.name }}</strong></p>
@@ -95,7 +91,6 @@
         </div>
     </Modal>
 
-    <!-- ROLE INFO MODAL -->
     <RoleInfoModal v-model:visible="isRoleInfoModalVisible" :roleName="selectedRoleName" />
 </template>
 
@@ -110,7 +105,7 @@ import MultiSelect from '@/components/MultiSelect.vue';
 import LinkBtn from '@/components/LinkBtn.vue';
 import Modal from '@/components/Modal.vue';
 import BreadcrumbNavigation from '@/components/BreadcrumbNavigation.vue'; 
-import RoleInfoModal from '@/components/RoleInfoModal.vue'; // ИМПОРТ МОДАЛКИ
+import RoleInfoModal from '@/components/RoleInfoModal.vue';
 import { handleApiError } from '@/services/errorHandler.js';
 import { showQuestionModal } from '@/services/modalService.js';
 import { hasPermission } from '@/services/permissionService.js';
@@ -130,25 +125,21 @@ const error = ref('');
 const availableRoles = ref([]);
 const breadcrumbs = ref([]);
 
-// --- PAGINATION STATE ---
 const currentPage = ref(1);
 const hasNextPage = ref(false);
 const totalUsers = ref(0);
-// --- END PAGINATION ---
 
-// --- ROLE INFO MODAL STATE ---
 const isRoleInfoModalVisible = ref(false);
 const selectedRoleName = ref(null);
 const showRoleInfo = (roleName) => {
     selectedRoleName.value = roleName;
     isRoleInfoModalVisible.value = true;
 };
-// --- END ROLE MODAL ---
 
 const form = reactive({ 
     userId: null, 
     roles: [],
-    canLeave: true // Default to true
+    canLeave: true
 });
 const isRoleModalVisible = ref(false);
 const editingUser = ref(null);
@@ -184,10 +175,10 @@ const fetchTitleAndPath = async () => {
         breadcrumbs.value = pathRes.data.map(crumb => ({
             name: crumb.title,
             to: crumb.treeNodeId === treeNodeId.value ? null : (crumb.nodeId ? (entityType.value === 'node' ? `/node/${crumb.nodeId}` : `/group/${crumb.nodeId}`) : null)
-        })).filter(c => c.to); // Убираем текущую страницу из пути
+        })).filter(c => c.to);
         
         // breadcrumbs.value.push({ name: entityTitle, to: `/${entityType.value}/${entityId}` });
-        breadcrumbs.value.push({ name: 'Учасники' }); // Add current page
+        breadcrumbs.value.push({ name: 'Учасники' });
 
     } catch (e) {
         handleApiError(e);
@@ -265,7 +256,7 @@ const addUser = async () => {
         form.userId = null;
         form.roles = [];
         form.canLeave = true;
-        fetchUsers(1); // Reload list from page 1
+        fetchUsers(1);
     } catch (err) { handleApiError(err); }
 };
 
@@ -273,7 +264,7 @@ const removeUser = async (user) => {
     try {
         await apiClient.delete(`/tree-node/${treeNodeId.value}/members/${user.user.id}`);
         store.dispatch('addSuccessMessage', 'Користувача видалено!');
-        fetchUsers(1); // Reload list
+        fetchUsers(1);
     } catch (err) { handleApiError(err); }
 };
 
@@ -300,7 +291,7 @@ const saveRoles = async () => {
         store.dispatch('addSuccessMessage', 'Ролі оновлено!');
         isRoleModalVisible.value = false;
         editingUser.value = null;
-        fetchUsers(1); // Reload list
+        fetchUsers(1);
     } catch (err) { handleApiError(err); }
 };
 
@@ -390,7 +381,6 @@ h1, h2 {
     }
 }
 
-// СТИЛИ ДЛЯ КЛИКАБЕЛЬНЫХ РОЛЕЙ
 .role-badge { 
     background-color: var(--secondary-color); 
     color: white; 
@@ -407,7 +397,6 @@ h1, h2 {
         background-color: var(--info-color);
     }
 }
-// -----------------------------
 
 .user-actions { 
     display: flex; 

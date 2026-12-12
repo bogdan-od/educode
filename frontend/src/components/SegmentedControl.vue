@@ -23,7 +23,7 @@ defineProps({
   options: {
     type: Array,
     required: true,
-    // Ожидаемый формат: [{ label: 'Text', value: 'val', icon: 'fa-solid fa-icon' }]
+    // Очікуваний формат: [{ label: 'Text', value: 'val', icon: 'fa-solid fa-icon' }]
   },
 });
 
